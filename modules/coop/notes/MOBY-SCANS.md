@@ -2,6 +2,52 @@
 
 These are observations of the instantiated moby pool, including dormant and disabled slots. They are not proof that every challenge or dynamically spawned class was exercised. Unknown names remain placeholders; presence never changes an implementation status.
 
+## Extracted retail inventory (2026-11-27)
+
+Scanned the existing NTSC-U Wrench extraction at
+`D:/Repos/Horizon/wrench/games/dl_scus_974_65`, without running the emulator or
+re-extracting the disc. Sources were the shared `moby_classes/` definitions,
+level class references and definitions, and all level/mission `*.instances`
+files under `levels/campaign/` and `levels/multiplayer/`.
+
+- 47 level folders: 12 Single Player, 12 Cooperative and 23 multiplayer/front-end variants.
+- 327 mission asset directories; these are physical asset slots, not a count of playable missions.
+- 5,091 model-definition files and 370 instance files.
+- 646 distinct oClasses, with 53,201 placed instances belonging to 382 classes.
+- 274 classes added to the checklist, bringing it from 400 to 674. The 28 older
+  classes not found in this extraction are retained.
+- 273 missing class IDs added to both library enums. Existing identifiers,
+  values, names and implementation statuses are unchanged. Unidentified additions
+  use `MOBY_ID_UNKNOWN_XXXX`; an extracted model is not proof of its role.
+
+[`MOBY-LOCATIONS.csv`](../MOBY-LOCATIONS.csv) has one row per oClass and
+level/mission asset scope, plus shared-model rows. It records placed-instance
+counts, local model definitions, shared class references and relative source
+paths. A zero placed count means no static instance was found in that scope;
+it does not mean the class cannot be spawned by code. `Local Model Definition`
+refers to the indicated level/mission scope, or the shared model on a Shared
+assets row. Shared references resolve to definitions found in the extraction.
+
+The checklist's `Maps` column summarizes readable map names with the mode and
+multiplayer split-screen variant. `[asset only]` means that map has a model or
+class reference but no placed instance in its base or scanned mission files.
+Unmarked maps have at least one placed instance; that does not prove the object
+is active in every mission. `Not found in extraction` preserves earlier discoveries
+without inventing a map assignment. The locations CSV also includes `Map Name`
+for filtering, alongside its original level folder and mission-slot evidence.
+
+`Mission Asset Slot` is the directory number from Wrench, not a Forge mission
+selector index. Blank means the base-level or shared scope. Some slots are
+unused or alternatives; their presence does not make them playable. The data
+includes both Single Player and Cooperative variants instead of assuming they
+use identical objects.
+
+This inventories the extracted model classes, static placements and class
+references. Global armor/online model slots are not interpreted as oClasses.
+Code-created invisible helpers, transient effects, or classes absent from this
+extraction still require code inspection or runtime evidence. No new semantic
+names were inferred from meshes, and no new moby synchronization was implemented.
+
 ## Catacrom
 
 The clean NTSC-U Catacrom co-op dump was scanned across its full pool when creating the initial checklist. Subsequent Blade Ball gameplay was tested. Other challenges, vehicle missions and transient effects have not been exhaustively inventoried.
@@ -141,3 +187,9 @@ Scanned 965 slots and 52 distinct oClasses. Confirmed two instantiated Hoverbike
 ## Sarathos — after riding, collecting a ring and firing/explosion
 
 Observed 55 classes in 965 slots. Newly observed since both earlier scans: `0x0d4e`, `0x1a50`, `0x1b35`, `0x1f8c`, `0x20b8`. Known rock/smoke plume `0x1a50` and vehicle shot `0x1b35` appeared. Added previously unlisted `0x0d4e`, `0x1f8c` and `0x20b8`; only 0x1f8c is identified from native spawn code. Combined Sarathos coverage is now 72 classes. This post-action snapshot is not exhaustive coverage of transient effects.
+
+### Supplementary dispatch coverage
+
+A follow-up native-data scan recovered long, unique class/update/interface runs in six campaign overlays omitted by the earlier scan, which required an overly specific first pair of class IDs. These are Station and Cooperative Station, Kronos and Cooperative Kronos, and Maraxus and Cooperative Maraxus. The expanded scratch index now has update/interface records in 46 of 47 extracted overlays and covers 540 distinct classes. Multiplayer menu remains unresolved by this method. Code-table coverage is not a claim that every class is instantiated, identified or implemented.
+
+Newly recovered addresses were recorded for 74 audit entries that previously had no update/source pair. Exact native source overlay and eight-digit update addresses are preserved together. The new names in this pass resolve 19 previously unresolved entries and correct two earlier visual descriptions; 158 audit entries remain unresolved.

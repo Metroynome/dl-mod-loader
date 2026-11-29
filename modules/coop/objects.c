@@ -122,7 +122,7 @@ static u32 objectTicks(void)
  */
 int coopObjectsEnemyClass(u16 oClass)
 {
-	return oClass == MOBY_ID_BLADEBALL || oClass == MOBY_ID_ROBOT_ZOMBIE || oClass == MOBY_ID_DZ_STRIKER_LEGS;
+	return oClass == MOBY_ID_ENEMY_BLADE_BALL || oClass == MOBY_ID_ENEMY_ROBOT_ZOMBIE || oClass == MOBY_ID_ENEMY_DZ_STRIKER_LEGS;
 }
 
 /*
@@ -156,7 +156,7 @@ static int sameLifetime(const replicatedObject_t* object, u32 start, u32 end)
 {
 	u32 moby = object->moby;
 	return object->allocated && moby >= start && moby < end &&
-	    *(u16*)(moby + 0xbc) == MOBY_ID_BLADEBALL && *(s16*)(moby + 0xb2) == object->uid &&
+	    *(u16*)(moby + 0xbc) == MOBY_ID_ENEMY_BLADE_BALL && *(s16*)(moby + 0xb2) == object->uid &&
 	    *(u8*)(moby + 0x2d) == object->generation;
 }
 
@@ -314,7 +314,7 @@ static void captureHost(u32 start, u32 end)
 		object->state = next;
 	}
 	for (moby = start; moby < end && objectCount < OBJECT_LIMIT; moby += 0x100) {
-		if (*(u16*)(moby + 0xbc) != MOBY_ID_BLADEBALL || *(s8*)(moby + 0x20) < 0 ||
+		if (*(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL || *(s8*)(moby + 0x20) < 0 ||
 		    *(s16*)(moby + 0xb2) <= 0 || (*(u16*)(moby + 0x34) & 3) == 3)
 			continue;
 		trackHost(moby, start, end);
@@ -334,7 +334,7 @@ static void trackHost(u32 moby, u32 start, u32 end)
 	replicatedObject_t* object;
 	int i;
 	if (objectCount >= OBJECT_LIMIT || moby < start || moby >= end || ((moby - start) & 255) ||
-	    *(u16*)(moby + 0xbc) != MOBY_ID_BLADEBALL || *(s16*)(moby + 0xb2) <= 0)
+	    *(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL || *(s16*)(moby + 0xb2) <= 0)
 		return;
 	for (i = 0; i < objectCount; ++i)
 		if (objects[i].moby == moby && sameLifetime(&objects[i], start, end))
@@ -388,7 +388,7 @@ static void makeEvent(int id, objectEvent_t* event)
 	if (!object)
 		return;
 	event->uid = object->uid;
-	event->oClass = MOBY_ID_BLADEBALL;
+	event->oClass = MOBY_ID_ENEMY_BLADE_BALL;
 	event->generation = object->generation;
 	event->state = object->state.state;
 	event->collision = object->state.collision;
@@ -410,7 +410,7 @@ static int bindGuest(replicatedObject_t* object, const objectEvent_t* event, u32
 	u32 moby, found = 0;
 	int i;
 	for (moby = start; moby < end; moby += 0x100) {
-		if (*(u16*)(moby + 0xbc) != MOBY_ID_BLADEBALL || *(s16*)(moby + 0xb2) != event->uid ||
+		if (*(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL || *(s16*)(moby + 0xb2) != event->uid ||
 		    *(s8*)(moby + 0x20) < 0)
 			continue;
 		if (found)
@@ -476,7 +476,7 @@ static void receiveEvent(const onlineApi_t* online, u32 start, u32 end, u32 now)
 		synchronized = 1;
 	} else {
 		if (!synchronized || event.epoch != epoch || !event.id || event.uid <= 0 ||
-		    event.oClass != MOBY_ID_BLADEBALL || event.motion.id != event.id ||
+		    event.oClass != MOBY_ID_ENEMY_BLADE_BALL || event.motion.id != event.id ||
 		    (event.kind != OBJECT_CREATE && event.kind != OBJECT_STATE && event.kind != OBJECT_REMOVE))
 			return;
 		object = &objects[event.id - 1];
