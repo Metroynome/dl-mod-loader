@@ -762,3 +762,129 @@ These are native-role identifications. IDs and implementation statuses are uncha
 - `0x24ed` — **DreadZone Station Animated Path Ribbon Effect**: Draw routine 0x003f4a90 resolves the configured Area at PVar+0x200, using AreaList header 0x20, Area stride 0x30, num_paths at +0x10 and paths at +0x1c, then resolves each Path pointer. Routine 0x003f4ba0 consumes Path.nNodes and vec4 nodes at +0x10, builds textured strips from those positions and applies configured colors, endpoint fades and height offset. Helper 0x003f4900 updates four scrolling/oscillating UV offsets; later drawing applies configured texture and rotation/scaling. The layouts match prototype dltypes.txt AreaList, Area and Path. This is an animated path-ribbon renderer, not a moby mesh overlay or particle emitter; the exact in-world material is unverified. Source: `levels/campaign/35_control_level_splitscreen/overlay.elf`.
 
 These are native-role identifications. IDs and implementation statuses are unchanged; no aliases were added.
+
+### Confetti, replacement models and additional native roles
+
+- `0x00a6` — **Four-Slot Actor Pool Spawner**: Updater 0x004182c0 resolves four configured moby indices at PVar+0x10..0x1c into a reusable pool at +0x20..0x2c. When its spawn timer expires, it selects a pooled actor in state 0x50, moves that actor to the spawner position, clears its pending collision index and sets state 0x51; at most one actor is activated per update. A separate qualifying collision check consumes a three-hit counter with cooldown and eventually deletes the spawner. This establishes a four-slot pooled actor activation/spawn role. The linked actor species is not established because the extraction has no placed instances. The earlier Dark Cathedral door suggestion remains unconfirmed; this name deliberately does not claim doors or a particular enemy. Source: `levels/campaign/22_catacrom_graveyard_splitscreen/overlay.elf`.
+- `0x11b7` — **Shaar DreadZone Logo Confetti Effect**: Factory 0x003d0a50 creates 0x11b7 at 0x003d0a94, configures drift/sway vectors, randomized phase and two texture IDs, and starts it hidden until its active state. Updater 0x003d0478 animates its falling/swaying position and orientation, then fades it over 60 frames before deleting it. Draw callback 0x003d0c28 generates a small oriented four-vertex card and chooses a configured face texture. The caller at 0x004208cc supplies textures 100 and 101; fx_textures/100.png and 101.png visibly contain the two DreadZone-logo card faces. This supports a logo-confetti effect, not a weapon projectile or beam. Source: `levels/campaign/26_temple_of_shaar_splitscreen/overlay.elf`.
+- `0x212f` — **Kronos Timed Blast Projectile**: Updater 0x004f3bc0 advances the moby position by its PVar velocity vector and decrements the timer at PVar+0x10 through 0x005340d0. On expiry it invokes the native spherical blast/damage helper 0x00569d50 at its current position, then deletes the projectile through 0x0055de40. Before expiry it queues callback 0x004f3c58, which draws a small textured billboard at the moving position. This establishes a moving timed-blast projectile; its originating enemy or gadget is still unverified and is not asserted by the name. Source: `levels/campaign/25_dark_cathedral_splitscreen/overlay.elf`.
+- `0x24c9` — **Sarathos Broken Forked Tree Stump Model**: Forked tree class 0x24c8 destruction/update path calls factory 0x00402050 at 0x0040201c. The factory creates exactly 0x24c9 at 0x00402068 with no PVars, copies the parent position and rotation, inherits its lighting, and scales the replacement using the parent and replacement class radii. The original tree is then removed. The extracted replacement mesh is a flattened broken base. Its empty registered updater is consistent with a static remaining stump; no behavior was borrowed from the adjacent unrelated projectile code. Source: `levels/campaign/24_sarathos_swamp_splitscreen/overlay.elf`.
+- `0x2492` — **Orxon Balloon Fringe Panel Model**: Tethered balloon 0x2084 initialization at 0x004d0490 creates eight attached instances of model class 0x2492 and places/rotates them around its perimeter in eighth-turn increments. The parent maintains their transforms and fades/removes them with the ascending balloon. The extracted mesh is an array of thin folded panels, consistent with the balloon perimeter fringe. This identifies the attached balloon panels rather than independent scenery or an enemy. Source: `levels/campaign/28_mining_facility_splitscreen/overlay.elf`.
+- `0x2569` — **Morph Animal Variant 2569**: Native MB_isMorph at 0x00549358 explicitly accepts 0x2569 alongside the independently identified chicken 0x010e, sheep 0x0e7d, duck 0x1bc3 and pig 0x2692 classes. The function matches the named multiplayer MB_isMorph at 0x005071a8, and the prototype declares MB_isMorph in mobyutil.h and uses it in HeroBehavior.cpp. Thus its morph-animal role is established. The extracted asset has no visible model and no placed instances, so the specific animal and whether this variant is exercised by retail gameplay remain unverified; the ID suffix is intentionally retained. Source: `levels/campaign/22_catacrom_graveyard_splitscreen/overlay.elf`.
+- `0x26b1` — **DreadZone Station Homing Energy Projectile**: Updater 0x004e8cf0 has an initial curved-flight stage relative to its owner, then steers its velocity at PVar+0x00 toward the linked target at PVar+0x10. The steering stage at 0x004e91d4 limits the per-frame directional change, advances the projectile, and line-tests its path while excluding itself. Impact invokes the attack helper 0x004e38f8 and removes the projectile; a later straight-flight stage has a 90-frame timeout. Callback 0x004e9638 renders the energy-shot effect. This establishes a homing energy projectile without asserting an unverified official attack name or treating the adjoining 0x26b0 class as an alias. Source: `levels/campaign/35_control_level_splitscreen/overlay.elf`.
+- `0x2746` — **Spiked Column Collision Shell**: Spiked-column class 0x2408 initialization creates 0x2746 at 0x004db000 and saves it at PVar+0x5ac. The child is hidden and excluded from its own update. Parent code restores the child collision pointer from its class at 0x004d9d38, disables it during another state at 0x004da09c, and continuously copies its moving position and computed scale to the child at 0x004da318..0x004da368 before refreshing its transform. The generic untextured extracted geometry is therefore a parent-controlled collision shell, not a visible standalone prop. It appears on multiple planets, so no planet prefix is used. Source: `levels/campaign/30_torval_ruins_splitscreen/overlay.elf`.
+
+These are native-role identifications. IDs and implementation statuses are unchanged; no aliases were added.
+
+### Removed unsupported message IDs from the moby enum
+
+- `0x2e9f` was named `MOBY_ID_EFFECT_QUICK_FUSION_SHOT_DISSAPEAR`. In the native multiplayer overlay it is passed to `msg_string` at `0x003d1e5c`, and to `Help_IsMessageInQueue` / message removal at `0x00410fac` and `0x00410fbc`. These are text/help operations, not moby creation. The Fusion effect description was unsupported.
+- `0x3341` was named `MOBY_ID_UNKNOWN_3341` / Big Brown Circle Thing 2. At `0x003d1e50` it is passed to `Help_QueueMessageOnce`, with help-message arguments.
+- `0x333d` was named `MOBY_ID_UNKNOWN_333D` / Big Brown Circle Thing. At `0x006079b8` it is also passed to `Help_QueueMessageOnce`.
+
+All addresses above refer to `levels/multiplayer/44_sarathos_swamp/overlay.elf`. The cross-overlay immediate-reference scan found message/help uses, not a verified CreateMoby path. None of these three IDs has an extracted class asset, placed instance or registered class entry in the scanned retail game. Their old visual descriptions are not sufficient evidence of a native class. They were removed from both moby enums and the synchronization checklist, with this record retained so they can be revisited if actual class/creation evidence is found. Message IDs and moby IDs are separate namespaces; the fact that another number can occur in both namespaces is not itself grounds for removing it.
+
+This pass identified eight additional native roles and excluded two unsupported entries from the unresolved moby audit, bringing that audit from 40 to 30 unresolved entries. The `0x2e9f` correction was separate: it was not part of the previous unresolved count.
+
+### Shared collision plane and boss attachments
+
+- `0x20ba` — **Collision Plane Model**: Native helper 0x00448da0 creates 0x20ba at 0x00448dbc for turret shield upgrade 0x2628, stores it at parent PVar+0x30 and maintains its position, basis and scale. Energy bridge configuration 0x20dc creates the same class at 0x00468348, positioning and orienting it between two linked mobys. The child is hidden and configured as a collision plane rather than a visible square prop. Shaar floor shield 0x263b also creates it at 0x0041c8b8. These separate creation paths establish a shared collision model; no single planet or gadget ownership is implied. Source: `levels/multiplayer/44_sarathos_swamp/overlay.elf`.
+- `0x20bc` — **Kronos Shellshock Gun Model**: Shellshock 0x20b5 initialization creates class 0x20bc at 0x004da000, saves it at boss PVar+0x530 and attaches it to joint 1 through MB_AttachMobyToJoint at 0x004da030. Firing code reads that child and obtains its joint-0 world position at 0x004d93a4 before invoking projectile factory 0x004d31b8. Boss teardown deletes the attachment. This proves the gun role independently of the gray/yellow two-port model appearance; no healing or ammunition type is inferred from its blue cross marking. Source: `levels/campaign/25_dark_cathedral_splitscreen/overlay.elf`.
+- `0x2706` — **DreadZone Station Boss Shield Collision Shell**: Eviscerator creates class 0x2706 at 0x00506b1c while its shield timer/flag PVar+0x548 is active, saves the child at +0x54c, follows the boss position and deletes it when the shield ends. Ace Hardlight independently creates it at 0x005092b4 using shield timer +0x614 and child +0x618, updates its scale and collision data while shielded, then deletes it at 0x005092f8. The small untextured asset contains collision geometry and is configured with disabled drawing; the name describes the shield collision shell, not the separate visible shield effects. Source: `levels/campaign/1_dreadzone_station/overlay.elf`.
+
+These are native-role identifications. IDs and implementation statuses are unchanged; no aliases were added.
+
+### Self-expiring timer anchor
+
+- `0x139f` — **Timed Lifetime Anchor**: Updater 0x0043e410 passes PVar+0x00 to FastDecTimer at 0x0050f8b8. When that timer expires it calls DeleteMoby at 0x00539580; otherwise it also decrements the secondary timer at PVar+0x04. Both helper identities match the multiplayer native function signatures. The class has no exported visual model or placed instance. This establishes only a self-expiring timer anchor; its creator and original gameplay use remain unknown. Source: `levels/campaign/22_catacrom_graveyard_splitscreen/overlay.elf`.
+
+These are native-role identifications. IDs and implementation statuses are unchanged; no aliases were added.
+
+### Descriptive labels for models with unresolved purposes
+
+These six labels describe directly inspected meshes. They remain **Unresolved** in the identification audit: a physical description is not proof of a character identity or gameplay function. No implementation status or numeric ID changed.
+
+- `0x2069` — **DreadZone Station Armored Torso Model**: Model is an armored humanoid upper body with an orange visor, shoulder armor and outstretched arms; no legs are present. Its 49 joints and 39 animation sequences do not establish a character identity. Asset-only Station missions 37, 39 and 40; native BattleBot target exclusion is not proof that this is a BattleBot. Character identity and gameplay use remain unresolved.
+- `0x207e` — **Shaar Segmented Ring Model**: Rendered mesh is a thin blue segmented open ring. One placed instance appears in each Shaar root layout, without PVars or a native class updater. Name describes geometry only; no teleport, target or other gameplay purpose is established.
+- `0x20bd` — **Kronos Ribbed Cylinder Model**: Rendered model is a gray ribbed cylinder with an orange band at one end. Assets occur in Kronos missions 4, 7 and 10, with no placed instance or verified native creation site. It is not called Shellshock ammunition merely because its numeric ID follows his gun attachment. Original use remains unresolved.
+- `0x20d0` — **Paired Post Model**: Rendered mesh contains two separated rectangular post bases and thin uprights. Placed instances occur on both Shaar and Valix, so no single-planet prefix is used. Shaar instance 357 in mission 1 is near Hacker Orbs, but proximity alone does not prove a gadget or shield function. Original use remains unresolved.
+- `0x25f6` — **Stygia Purple Lens Fixture Set Model**: Rendered mesh contains multiple purple-faced polygonal lens-like fixtures, including three supported by ribbed stems. Four total placed instances across Stygia Single Player and Cooperative; no PVars or class updater. Descriptive model label does not establish lights, sensors or another function.
+- `0x266b` — **DreadZone Station Circuit Pattern Platform Model**: Rendered model is a low polygonal circular platform with a green circuit pattern. Four total placed instances across Station Interior Single Player and Cooperative, with no PVars or verified native updater. Name describes the visible asset; no teleport, checkpoint or other function is inferred.
+
+### Remaining identification limits after the timer pass
+
+The audit now contains 26 unresolved identities or purposes. Six have descriptive mesh labels above; they were deliberately not counted as native-role identifications.
+
+- Static data classes `0x0c60`, `0x2011` and `0x261b` have 16-, 64- and 32-byte PVars respectively. Their native updates disable further updating. Numeric values resembling instance indices are not yet proven to reference mobys rather than cuboids, ties or another namespace. Do not assign a linked-object function from those values alone.
+- `0x2621` has 16-byte PVars and paired instances in Station Interior missions 23, 24 and 25. The current native dispatch index contains no handler for it. A value of 30 in its first field is insufficient to identify a timer or spawner.
+- `0x18a7`, `0x24a1`, `0x254c` and `0x2680` have empty native update functions. `0x1858` and `0x188f` have null update entries. This does not prove their original purpose or justify labeling them unused.
+- `0x2705` deletes itself in its native Station updater. The following BattleBot code belongs to another class and must not be attributed to this entry.
+- `0x2696`, `0x271e`, `0x2728`, `0x2732` and `0x2735` contain small untextured plane geometry with collision data. Unlike confirmed `0x20ba`, their owning systems have not been established; do not copy its collision role merely from geometry.
+- Orxon `0x0e96` has animated folding panels and camera-direction-dependent behavior, but no proven audience or crowd role. Shared numeric constants and solid-red texture do not establish that interpretation.
+- The available prototype source and function-name catalogs did not supply original names for these entries during this pass. No emulator, placement or gameplay behavior was changed.
+
+### Orxon animated panel array
+
+- `0x0e96` — **Orxon Animated Panel Array**: The extracted model is a repeated array of folding rectangular panels. Native updater 0x004cf998 tests each player camera direction against its basis and disables drawing when none faces it. Its states 1, 2 and 3 select animation sequences 0 through 4: calls at 0x004cfb10, 0x004cfbcc and 0x004cfd14 invoke MB_transAnim at 0x005451e8, whose signature matches the multiplayer function; choices use MB_rand at 0x00543888. State 3 also compares its position angle relative to a fixed reference point with a time-dependent angle. This establishes a camera-culled animated scenery panel array. A crowd/audience identity and the meaning of the shared activity constants remain unverified and are not asserted by the name. Source: `levels/campaign/28_mining_facility_splitscreen/overlay.elf`.
+
+These are native-role identifications. IDs and implementation statuses are unchanged; no aliases were added.
+
+### Cinematic model additions
+
+The scene moby-load audit added these 39 real class IDs. Models were extracted and visually inspected; cinematic models are separate from gameplay actors. Appearance-only variants retain their numeric suffix or descriptive armor colors. Generic robot/prop labels do not claim an unverified character identity. See [the audit](MOBY-SCANS.md#cinematic-and-whole-tree-audit-ntsc-u-retail) and [per-scene references](../MOBY-CINEMATICS.csv).
+
+| oClass | Model | Enum |
+| --- | --- | --- |
+| `0x1e66` | Button Remote (Cinematic) | `MOBY_ID_DREADZONE_STATION_BUTTON_REMOTE_CINEMATIC` |
+| `0x208d` | Ace Hardlight (Cinematic) | `MOBY_ID_DREADZONE_STATION_NPC_ACE_HARDLIGHT_CINEMATIC` |
+| `0x213e` | Gleeman Vox (Cinematic) | `MOBY_ID_DREADZONE_STATION_NPC_GLEEMAN_VOX_CINEMATIC` |
+| `0x2409` | White Robot Model 2409 (Cinematic) | `MOBY_ID_DREADZONE_STATION_WHITE_ROBOT_MODEL_2409_CINEMATIC` |
+| `0x240f` | Tool Cabinet (Cinematic) | `MOBY_ID_DREADZONE_STATION_TOOL_CABINET_CINEMATIC` |
+| `0x2454` | Remote Control (Cinematic) | `MOBY_ID_DREADZONE_STATION_REMOTE_CONTROL_CINEMATIC` |
+| `0x2478` | Mug (Cinematic) | `MOBY_ID_DREADZONE_STATION_MUG_CINEMATIC` |
+| `0x247f` | Reactor (Cinematic) | `MOBY_ID_DREADZONE_STATION_BOSS_REACTOR_CINEMATIC` |
+| `0x24a7` | Ratchet Helmet Model 24a7 (Cinematic) | `MOBY_ID_PLAYER_RATCHET_HELMET_MODEL_24A7_CINEMATIC` |
+| `0x24c1` | Rectangular Panel Model (Cinematic) | `MOBY_ID_DREADZONE_STATION_RECTANGULAR_PANEL_MODEL_CINEMATIC` |
+| `0x24c7` | Ratchet Gold Armor Helmet Off (Cinematic) | `MOBY_ID_DREADZONE_STATION_PLAYER_RATCHET_GOLD_ARMOR_HELMET_OFF_CINEMATIC` |
+| `0x24ca` | Headset (Cinematic) | `MOBY_ID_DREADZONE_STATION_HEADSET_CINEMATIC` |
+| `0x24d9` | Shellshock (Cinematic) | `MOBY_ID_KRONOS_BOSS_SHELLSHOCK_CINEMATIC` |
+| `0x24e6` | Eviscerator (Cinematic) | `MOBY_ID_DREADZONE_STATION_BOSS_EVISCERATOR_CINEMATIC` |
+| `0x24e9` | Robot Arm Model (Cinematic) | `MOBY_ID_DREADZONE_STATION_ROBOT_ARM_MODEL_CINEMATIC` |
+| `0x24fd` | Armored Gunner Model (Cinematic) | `MOBY_ID_DREADZONE_STATION_ARMORED_GUNNER_MODEL_CINEMATIC` |
+| `0x24fe` | Ambulance (Cinematic) | `MOBY_ID_DREADZONE_STATION_AMBULANCE_CINEMATIC` |
+| `0x2504` | Dallas Wanamaker (Cinematic) | `MOBY_ID_NPC_DALLAS_WANAMAKER_CINEMATIC` |
+| `0x2505` | Juanita Alvaro (Cinematic) | `MOBY_ID_NPC_JUANITA_ALVARO_CINEMATIC` |
+| `0x250c` | Ring Model 250c (Cinematic) | `MOBY_ID_DREADZONE_STATION_RING_MODEL_250C_CINEMATIC` |
+| `0x2536` | Prop Model 2536 (Cinematic) | `MOBY_ID_DREADZONE_STATION_PROP_MODEL_2536_CINEMATIC` |
+| `0x253d` | Announcer Booth (Cinematic) | `MOBY_ID_DREADZONE_STATION_ANNOUNCER_BOOTH_CINEMATIC` |
+| `0x2563` | Slugha (Cinematic) | `MOBY_ID_DREADZONE_STATION_NPC_SLUGHA_CINEMATIC` |
+| `0x2568` | Female Robot Model 2568 (Cinematic) | `MOBY_ID_DREADZONE_STATION_FEMALE_ROBOT_MODEL_2568_CINEMATIC` |
+| `0x257a` | Ratchet Dark Armor Helmet Off (Cinematic) | `MOBY_ID_DREADZONE_STATION_PLAYER_RATCHET_DARK_ARMOR_HELMET_OFF_CINEMATIC` |
+| `0x25fc` | Ratchet Orange Armor Helmet Off (Cinematic) | `MOBY_ID_DREADZONE_STATION_PLAYER_RATCHET_ORANGE_ARMOR_HELMET_OFF_CINEMATIC` |
+| `0x2619` | Female Robot Model 2619 (Cinematic) | `MOBY_ID_DREADZONE_STATION_FEMALE_ROBOT_MODEL_2619_CINEMATIC` |
+| `0x261a` | Ratchet Black And Gold Armor Helmet Off (Cinematic) | `MOBY_ID_DREADZONE_STATION_PLAYER_RATCHET_BLACK_GOLD_ARMOR_HELMET_OFF_CINEMATIC` |
+| `0x263c` | Camera Drone (Cinematic) | `MOBY_ID_DREADZONE_STATION_CAMERA_DRONE_CINEMATIC` |
+| `0x2656` | Shuttle Model (Cinematic) | `MOBY_ID_DREADZONE_STATION_SHUTTLE_MODEL_CINEMATIC` |
+| `0x2657` | Shuttle Interior Model (Cinematic) | `MOBY_ID_DREADZONE_STATION_SHUTTLE_INTERIOR_MODEL_CINEMATIC` |
+| `0x266d` | Cyborg Al (Cinematic) | `MOBY_ID_DREADZONE_STATION_NPC_CYBORG_AL_CINEMATIC` |
+| `0x2687` | Wrench Model (Cinematic) | `MOBY_ID_CATACROM_WRENCH_MODEL_CINEMATIC` |
+| `0x2698` | Armored Torso Model 2698 (Cinematic) | `MOBY_ID_DREADZONE_STATION_ARMORED_TORSO_MODEL_2698_CINEMATIC` |
+| `0x2718` | Vox Mech Model (Cinematic) | `MOBY_ID_DREADZONE_STATION_VOX_MECH_MODEL_CINEMATIC` |
+| `0x274a` | Workshop Chair (Cinematic) | `MOBY_ID_DREADZONE_STATION_WORKSHOP_CHAIR_CINEMATIC` |
+| `0x2762` | Gleeman Vox Variant 2762 (Cinematic) | `MOBY_ID_DREADZONE_STATION_NPC_GLEEMAN_VOX_VARIANT_2762_CINEMATIC` |
+| `0x276b` | Dallas Wanamaker Variant 276b (Cinematic) | `MOBY_ID_DREADZONE_STATION_NPC_DALLAS_WANAMAKER_VARIANT_276B_CINEMATIC` |
+| `0x2774` | Ratchet Helmet Model 2774 (Cinematic) | `MOBY_ID_DREADZONE_STATION_PLAYER_RATCHET_HELMET_MODEL_2774_CINEMATIC` |
+
+Slugha spelling cross-check: https://ratchetandclank.fandom.com/wiki/Gleeman_Vox. Class association comes from the extracted cinematic model, not that external page.
+
+### Post-cinematic cross-check of remaining unresolved entries
+
+No original unresolved identity was promoted by this pass. The following negative results narrow the evidence, but do not establish that the classes were unused.
+
+- Compared the 12 unresolved classes with available meshes against all 46 extracted cinematic model cores. Sparse shared 128-byte blocks occurred in character data, but no match established an identity. In particular, the similar appearance of armored torso `0x2069` and cinematic `0x2698` is not enough to call them the same actor or rename either as Ratchet, a battlebot or Starshield. Also compared `0x2069` with all 44 global online model cores; no substantive binary match established its identity.
+- Expanded the instruction scan beyond zero-register literal loads to nonzero-register ADDIU/ORI/XORI and signed/unsigned immediate comparisons, including negative-ID ADDIU patterns. Reviewed references such as the `0x2696` bound: it is the upper-bound comparison after class `0x2695`, not a creation or ownership reference to `0x2696`.
+- Scanned full-word ID data in all indexed overlays and halfword IDs in non-executable allocated sections of Station, Station Interior and multiplayer Sarathos. Values resembling unresolved class IDs also occur in text/configuration data. They cannot be treated as moby references without identifying their containing structure and consumer.
+- Reconfirmed Station `0x0c60` update `0x003cc500`: reads mode bits at Moby+0x34, ORs 0x0002 (NO_UPDATE), writes them back and returns. Its generic interface and 16-byte static PVars still do not identify the original editor-data purpose.
+- Ghidra's direct xref request for multiplayer Sarathos returned `java.rmi.NoSuchObjectException: no such object in table`; no decompiler-based conclusions were drawn from that failed request.
+
+The source/model comparisons and temporary render sheets remain in the ignored build directory. The existing 25 unresolved audit records, class IDs and implementation statuses are unchanged.

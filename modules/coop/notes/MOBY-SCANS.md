@@ -193,3 +193,24 @@ Observed 55 classes in 965 slots. Newly observed since both earlier scans: `0x0d
 A follow-up native-data scan recovered long, unique class/update/interface runs in six campaign overlays omitted by the earlier scan, which required an overly specific first pair of class IDs. These are Station and Cooperative Station, Kronos and Cooperative Kronos, and Maraxus and Cooperative Maraxus. The expanded scratch index now has update/interface records in 46 of 47 extracted overlays and covers 540 distinct classes. Multiplayer menu remains unresolved by this method. Code-table coverage is not a claim that every class is instantiated, identified or implemented.
 
 Newly recovered addresses were recorded for 74 audit entries that previously had no update/source pair. Exact native source overlay and eight-digit update addresses are preserved together. The new names in this pass resolve 19 previously unresolved entries and correct two earlier visual descriptions; 158 audit entries remain unresolved.
+
+## Cinematic and whole-tree audit (NTSC-U retail)
+
+Source: `D:/Repos/Horizon/wrench/games/dl_scus_974_65`. Audited all 60,614 extracted files, including globals rather than only the campaign/multiplayer asset subtrees.
+
+- 13 scene WADs: 12 campaign archives with 74 nonempty scene records, plus the empty multiplayer-menu archive. Cooperative uses the shared cinematic resources; no separate Cooperative scene WAD was present.
+- 28 scene records have nonempty compressed moby-load blocks. All 28 decompressed successfully with the existing ratchet-ps2 CLI. Their tables contain 85 model references and 46 unique oClasses.
+- 39 of those oClasses were missing from the checklist and both library enums. All 46 models and their texture lists were extracted and rendered for inspection. Distinct numeric classes remain distinct even when character appearance matches.
+- 25 global MPEG/PSS files have valid MPEG pack headers. These are video payloads, not additional runtime moby-load tables; no oClass was inferred from a character appearing in a video.
+- Every numeric class found in all 370 gameplay/mission instance files (53,201 placed instances), explicit MobyClass definitions (646 unique classes including placed classes), and the 540-class native registration index is represented in the expanded checklist. No additional omission was found beyond the 39 cinematic classes. This is an extracted-data coverage claim, not a guarantee that every possible transient runtime object has been observed.
+- The 61 global armor/online MobyClass assets without an explicit oClass ID are indexed model slots (17 armor, 44 online), not 61 newly discovered runtime IDs. Their slot numbers were not inserted into MobyId.
+
+### Scene table decoding
+
+The existing CLI `DlLevelWadReader.ReadLevelSceneWad` describes the 0x26f0-byte header: 30 records of 332 bytes after the initial eight bytes. Moby-load sector offset/count occupy record offsets 0x30/0x34. Bounds were checked against each source archive before extracting. The game's prototype `game_dl/loaders.cpp::ParseNpcMobys` then supplies the decompressed table format: 16-byte entries containing oClass, VRAM offset, model offset and a reserved word, terminated by a negative oClass. Each entry is passed to `PushMobyStack`. This establishes that these numbers are actual loaded moby classes, not model-slot guesses or incidental integers.
+
+- [Cinematic moby references](../MOBY-CINEMATICS.csv): all 85 references, with source archive, scene, class and decompressed model/texture offsets.
+- [Scene/movie catalogue](../CINEMATIC-CATALOG.csv): all 74 nonempty level scenes and 25 movie files, including scenes without an extra moby-load block. Such scenes can still use actors already loaded by the level.
+- The general [location list](../MOBY-LOCATIONS.csv) now includes 55 cinematic class/level scopes with zero placed-instance counts. Scene references are not counted as gameplay placements.
+
+Checklist total: 710 classes. The previous 25 unresolved audit records and their names/statuses were left unchanged. New cinematic entries use `Cinematic model catalogued`; descriptive labels explicitly retain uncertainty about original identity or function. No synchronization or gameplay behavior changed.
