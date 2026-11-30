@@ -6,10 +6,29 @@ optional. Build with `make NAME=coop REGION=ntscu` and follow
 [Online's setup](../online/README.md). Enable `coop campaign` in modules.txt.
 Both systems must use matching Co-op and Online builds.
 
+## Source organization
+
+- `main.c` and `world.c`: player/input integration, shared session state and travel.
+- `cheats.c/.h`: host-controlled Cooperative cheats.
+- `moby/`: object registry, shared actor presentation, Strikers, encounter replay,
+  controllers, lightning and cinematics. Private headers stay beside their sources.
+- `ui/`: boot/pause/session menus, connection profiles, keyboard and numpad.
+
+When mod-specific effect synchronization is implemented, keep alpha-mod logic in
+`moby/alphamods.c/.h` and omega-mod logic in `moby/omegamods.c/.h`. Those files are
+not created yet. Shared lightning remains separate because map effects also use it.
+
 ## Cooperative boot menu
 
-With Co-op loaded, Cooperative opens Split Screen, Host and Join. Campaign's
+With Co-op loaded, Cooperative opens SPLIT SCREEN, HOST GAME and JOIN GAME. Campaign's
 normal New Game/Load Game menu is unchanged.
+
+During an online session, the host's pause menu includes HOST OPTIONS → CHEATS.
+This uses the game's native Cheats screen with our own entry and description,
+including its normal navigation and adjustment sounds.
+UNLIMITED DISTANCE disables the native co-op separation limit on both peers.
+It defaults to off and lasts for the module session; it is not saved to the
+campaign file. Native respawn placement and mission-area warps are unchanged.
 
 - Split Screen opens the original Cooperative save menu and disables the online
   adapter, keeping the native two-player screen layout.
@@ -17,8 +36,8 @@ normal New Game/Load Game menu is unchanged.
   saved names (localhost by default); empty slots show [EMPTY]. Select a filled entry to connect,
   or an empty slot to create a profile. The editor has NAME, IP ADDRESS, PORT and
   CREATE for new profiles or SAVE for existing ones. NAME opens the standalone keyboard.
-- EDIT and DELETE open a profiles-only list for choosing an entry. Square edits
-  the highlighted profile directly; Circle deletes it. Triangle cancels an edit
+- EDIT and DELETE open a profiles-only list for choosing an entry. Circle edits
+  the highlighted profile directly; Square deletes it. Triangle cancels an edit
   or returns from an action list. The footer shows the controller shortcuts.
   CREATE/SAVE writes the profile. Triangle warns before discarding unsaved changes.
   Host profiles use `coop-host.<region>.ini`; existing Host settings become the
@@ -157,9 +176,29 @@ Verified naming corrections and unresolved visual labels are recorded in
 while the checklist uses the corrected names.
 
 This is a replacement backend, not a second system layered over the old snapshots.
-The first adapter supports Blade Balls only. Robot zombies, DZ strikers, pickups,
-vehicles and destructibles currently keep their native behavior and are not yet
-replicated by this backend. Use a Blade Ball encounter when testing this backend.
+The verified enemy adapter supports Blade Balls. Experimental Catacrom adapters
+also cover normal, ghost and Captain Qwark DZ Strikers, including their linked
+torso models. Robot zombies, pickups, vehicles and destructibles are not yet
+replicated by this backend. The new adapters need live verification.
+
+An experimental DreadZone dropship adapter shares the registry's movement,
+animation and critical departure visibility. It waits for native ship setup,
+then suppresses only the guest actor controller linked to that replicated ship.
+Unrelated actor controllers remain native. Already-departed placed ships are
+included so a late-loading guest does not keep its own ship visible. Inactive
+actors do not consume replaceable movement records.
+
+Catacrom wave timers, wave-pylon completion and triggered objective markers now
+have separate controller adapters. Native callbacks retain local spawn links and
+completion side effects. Two-point lightning uses guest-native effects with
+host endpoints and lifetimes; custom lightning style profiles are not copied.
+
+The cinematic prototype follows matching native cinematic-controller queues and
+their in-engine scene continuations. Only the host can request a skip through
+that path. It does not synchronize MPEG movie playback, seek scene chunks or
+reconstruct a cinematic already playing when someone connects. Both peers must
+reach the corresponding native controller/queue. These additions are NTSC-U
+Catacrom only and are not yet gameplay-verified.
 
 The host owns AI, attack/damage/death decisions and rewards. Native encounter wake
 replay remains responsible for producing matching local instances. Reliable create,
@@ -167,12 +206,31 @@ critical-state and removal events bind those instances to registry IDs that are 
 reused within an epoch. Each object revision is acknowledged independently; a missing
 local enemy does not block other enemies or player/progression synchronization.
 
-Replaceable motion travels alongside player input, with four compact records per
-128-byte payload. Guest presentation interpolates transforms and changes native
+Replaceable motion travels alongside player input, with five compact records per
+156-byte payload, fitting five actors inside the existing input-message limit.
+Guest presentation interpolates transforms and changes native
 animation sequences from the moby's update pass. No pVars, pointers or native Guber
 identities are copied. Native netObject fields remain untouched.
 
-Critical events use Online API 3's sendEvent backpressure and adapter-owned retries;
+Online API 5 prioritizes player/moby movement while reserving every third busy
+send for other pending channels. Inactive Striker roots and hidden attachments
+do not consume motion records. New motion blends begin at the displayed pose;
+health/state events preserve that pose instead of snapping to the latest target.
+
+Experimental Catacrom projectile replay observes the native generic bolt and
+mounted-turret factories. Small firing batches are retained until acknowledged;
+duplicate batches do not create duplicate visuals. Guest constructors receive
+zero damage, with combat health/hits still owned by the host. This does not cover
+every weapon or the separate Landstalker shell constructor. Visual verification
+of these new firing paths is pending.
+
+HOST OPTIONS -> CHEATS includes Unlimited Distance and Infinite Health, both OFF
+by default and session-only. Infinite Health replenishes living players and
+maintains native post-hit protection on both peers. It does not revive dead
+players or bypass native out-of-bounds/mission transitions. Normal campaign
+cheats and saved cheat bytes remain unchanged.
+
+Critical events use Online's sendEvent backpressure and adapter-owned retries;
 movement uses its latest-snapshot send path. Both peers need the same Online and Co-op
 builds. Old object packets are rejected. Session, level and mission changes reset the
 registry and restore only callbacks still owned by this backend. A removed ID cannot
@@ -199,7 +257,8 @@ This first test handles existing map enemies, with a bounded history of 128 wake
 events per loaded mission. Missing dynamic objects are rejected after a timeout;
 creating them, syncing full wave progression and adapting other enemy classes
 remain unfinished. The replacement registry provides movement, health and animation
-replication for Blade Balls only. This does not make unsupported enemy AI deterministic.
+replication for Blade Balls and the experimental Striker families. This does not
+make unsupported enemy AI deterministic.
 Only Catacrom's NTSC-U encounter hooks are enabled. The other maps now have
 static address mappings, but their encounter behavior still needs live testing.
 

@@ -1,3 +1,9 @@
 LIBRARY = librac4
 REGIONS = ntscu
-EE_OBJS = main.o world.o objects.o bladeball.o encounters.o ui/connection.o ui/numpad.o ui/keyboard.o ui/sound.o ui/boot.o ui/session.o ui/pause.o
+EE_OBJS = main.o world.o
+EE_OBJS += moby/objects.o moby/actor.o moby/striker.o moby/controllers.o
+EE_OBJS += moby/dropship.o
+EE_OBJS += moby/projectiles.o
+EE_OBJS += moby/lightning.o moby/cinematics.o cheats.o moby/encounters.o
+EE_OBJS += ui/connection.o ui/numpad.o ui/keyboard.o ui/sound.o ui/boot.o ui/session.o ui/pause.o
+EE_OBJS += ui/cheats.o

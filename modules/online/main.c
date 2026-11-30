@@ -8,7 +8,8 @@
 #define MESSAGE (4)
 #define PROTOCOL_VERSION (3)
 #define POLL_INTERVAL (2457600) /* EE Count: up to 60 nonblocking polls per second. */
-#define CHANNEL_SLOTS (4)
+/* Co-op uses seven independent channels; keep one spare for another adapter. */
+#define CHANNEL_SLOTS (8)
 #define SEND_INTERVAL (90000000)
 #define TIMEOUT (1500000000)
 
@@ -33,12 +34,15 @@ typedef struct onlineMessage {
 static int sessionRole(void);
 static int sendMessage(u32 channel, const void* data, int size);
 static int sendEvent(u32 channel, const void* data, int size);
+static int sendPending(u32 channel);
+static void prioritize(u32 channel);
+static int selectMessage(void);
 static int receiveMessage(u32 channel, void* data, int capacity);
 static int request(u32 command, u32 address, u16 hostPort, u16 localPort);
 
 volatile onlineControl_t moduleExports DL_MODULE_EXPORTS;
 static const onlineApi_t onlineApi = {
-	ONLINE_API_VERSION, sizeof(onlineApi_t), &moduleExports, sessionRole, sendMessage, receiveMessage, request, sendEvent
+	ONLINE_API_VERSION, sizeof(onlineApi_t), &moduleExports, sessionRole, sendMessage, receiveMessage, request, sendEvent, sendPending, prioritize
 };
 static const moduleApi_t* loader;
 static onlineRpc_t operation;
@@ -49,6 +53,8 @@ static onlineMessage_t outgoing[CHANNEL_SLOTS], incoming[CHANNEL_SLOTS];
 static u32 sendSequence;
 static int sendCursor;
 static int outgoingReady, incomingReady, peerConfirmed;
+static u32 priorityChannel;
+static int prioritySends;
 
 /*
  * NAME : resetMessages
@@ -63,6 +69,7 @@ static void resetMessages(void)
 	outgoingReady = incomingReady = peerConfirmed = 0;
 	sendSequence = 0;
 	sendCursor = 0;
+	priorityChannel = prioritySends = 0;
 	memset(outgoing, 0, sizeof(outgoing));
 	memset(incoming, 0, sizeof(incoming));
 }
@@ -140,6 +147,60 @@ static int sendEvent(u32 channel, const void* data, int size)
 	if (slot < 0 || (outgoingReady & (1 << slot)))
 		return -1;
 	return sendMessage(channel, data, size);
+}
+
+/*
+ * NAME : sendPending
+ * DESCRIPTION : Report whether a channel still has an unsent snapshot.
+ * NOTES : This does not acknowledge UDP delivery.
+ * ARGS : Channel ID.
+ * RETURN : Nonzero while queued.
+ * AUTHOR : Troy "Metroynome" Pruitt
+ */
+static int sendPending(u32 channel)
+{
+	int slot = channelSlot(outgoing, channel);
+	return sessionRole() && channel && slot >= 0 && outgoing[slot].channel == channel &&
+	    (outgoingReady & (1 << slot));
+}
+
+/*
+ * NAME : prioritize
+ * DESCRIPTION : Reserve frequent sends for an adapter's movement snapshots.
+ * NOTES : Other channels retain at least every third busy send; packet format is unchanged.
+ * ARGS : Movement channel, or zero to clear.
+ * RETURN :
+ * AUTHOR : Troy "Metroynome" Pruitt
+ */
+static void prioritize(u32 channel)
+{
+	if (priorityChannel != channel)
+		prioritySends = 0;
+	priorityChannel = channel;
+}
+
+/*
+ * NAME : selectMessage
+ * DESCRIPTION : Choose movement promptly without starving pending events.
+ * NOTES : Cursor and burst counters advance only after successful RPC submission.
+ * ARGS :
+ * RETURN : Pending slot, or minus one.
+ * AUTHOR : Troy "Metroynome" Pruitt
+ */
+static int selectMessage(void)
+{
+	int i, priority = -1;
+	for (i = 0; i < CHANNEL_SLOTS; ++i)
+		if ((outgoingReady & (1 << i)) && outgoing[i].channel == priorityChannel)
+			priority = i;
+	if (priority >= 0 && prioritySends < 2)
+		return priority;
+	for (i = 0; i < CHANNEL_SLOTS; ++i) {
+		int slot = (sendCursor + i) % CHANNEL_SLOTS;
+		if (slot != priority && (outgoingReady & (1 << slot)))
+			return slot;
+	}
+	return priority;
 }
 
 /*
@@ -372,7 +433,7 @@ void moduleUpdate(void)
 	onlineRpc_t reply;
 	onlinePacket_t packet;
 	u32 now = ticks();
-	int result, selected = -1, i;
+	int result, selected = -1;
 	++moduleExports.heartbeat;
 	if (moduleExports.requestId != moduleExports.acceptedId) {
 		moduleExports.acceptedId = moduleExports.requestId;
@@ -469,13 +530,7 @@ void moduleUpdate(void)
 		operation.length = sizeof(packet);
 		memcpy(operation.data, &packet, sizeof(packet));
 		if (outgoingReady && peerConfirmed && moduleExports.status == ONLINE_CONNECTED) {
-			for (i = 0; i < CHANNEL_SLOTS; ++i) {
-				int slot = (sendCursor + i) % CHANNEL_SLOTS;
-				if (outgoingReady & (1 << slot)) {
-					selected = slot;
-					break;
-				}
-			}
+			selected = selectMessage();
 			if (selected >= 0) {
 				outgoing[selected].header = packet;
 				outgoing[selected].header.kind = MESSAGE;
@@ -494,6 +549,9 @@ void moduleUpdate(void)
 	if (result > 0) {
 		waiting = 1;
 		if (selected >= 0) {
+			prioritySends = outgoing[selected].channel == priorityChannel ? prioritySends + 1 : 0;
+			if (prioritySends > 2)
+				prioritySends = 2;
 			sendSequence = outgoing[selected].sequence;
 			outgoingReady &= ~(1 << selected);
 			sendCursor = (selected + 1) % CHANNEL_SLOTS;

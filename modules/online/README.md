@@ -46,10 +46,10 @@ physical PS2 hardware are not verified; this prototype is for LAN testing.
 Follow the loader discovery pointer at `0x000a0000` to its module table, find
 `online.ntscu.bin`, then read the exports pointer at that module's load address.
 It points to `onlineControl_t` in [include/online.h](include/online.h).
-Service `ONLINE_SERVICE_ID`, version `2`, publishes `onlineApi_t` instead. Its
+Service `ONLINE_SERVICE_ID`, version `5`, publishes `onlineApi_t` instead. Its
 `control` pointer references that mailbox. The appended `request(command,
 address, hostPort, localPort)` function queues the same mailbox commands without
-depending on a UI. The EE API size is now `0x1c`; the mailbox is unchanged.
+depending on a UI. The EE API size is `0x28`; the mailbox is unchanged.
 This interface is experimental. Online alone has no menu dependency: Co-op owns
 the optional connection panel, and other adapters can use the API or mailbox.
 
@@ -78,9 +78,17 @@ message for its channel. Wrong-peer/session packets and older messages on that s
 channel are discarded; reordering between channels does not discard valid updates.
 Polling targets up to 60 Hz and stays nonblocking. Slots reset on reconnect.
 An adapter may multiplex channels. The transport does not provide reliable
-event delivery. API 3 also provides `sendEvent`, which refuses to replace an unsent
+event delivery. `sendEvent` refuses to replace an unsent
 message on the same channel; adapters own acknowledgements and retries. Co-op uses
-this for critical object events. Wire protocol
+this for critical object events. API 4 adds `sendPending(channel)`, which reports
+an unsent queued snapshot, not remote delivery. Co-op retains its current motion
+batch until the input channel enters the transport, while refreshing positions
+and player input. This prevents coalescing from repeatedly skipping actors.
+API 5 adds `prioritize(channel)`: one movement channel may use two consecutive
+sends, followed by a round-robin send for other pending channels. Clearing the
+priority with zero restores ordinary scheduling. Buffers remain 256 bytes and
+adapter payloads remain limited to 224 bytes; wire protocol 3 is unchanged.
+Wire protocol
 revision 3 requires matching builds on both
 systems. PINE mailbox offsets are unchanged.
 

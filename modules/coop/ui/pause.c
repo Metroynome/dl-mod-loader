@@ -2,6 +2,7 @@
 #include "pause-addresses.h"
 #include "connection.h"
 #include "session.h"
+#include "cheats.h"
 #include <librac4/game.h>
 
 #define WORD(address) (*(volatile u32*)(address))
@@ -19,13 +20,20 @@ static void disconnect(void* unused);
 static void more(void* unused);
 static void back(void* unused);
 static void hostOptions(void* unused);
+static void cheats(void* unused);
 static void quit(void* unused);
 static void confirmQuit(void* selection);
 static void setButtons(int player, int count, coopPauseButton_t* buttons);
+static void showMenu(int player, void (*cancel)(void*));
 static void render(int reopen);
 
 static const onlineApi_t* transport;
 static u32 hookCall, originalCall;
+static u32 showCall, originalShowCall;
+static void (*nativeBack)(void*);
+static int captureBack;
+static int returnFromCheats;
+static const moduleApi_t* menuLoader;
 static int ownerLevel, menuPlayer, originalCount, page, currentRole, pendingQuit;
 static coopPauseButton_t originalRows[MENU_ROWS], displayRows[MENU_ROWS];
 static int originalIndex[MENU_ROWS], displayCount, disconnectEnabled;
@@ -79,6 +87,7 @@ static void render(int reopen)
 	coopPauseButton_t leave = {0, "DISCONNECT", disconnect};
 	static const coopPauseButton_t next = {1, "MORE...", more};
 	static const coopPauseButton_t previous = {1, "BACK", back};
+	static const coopPauseButton_t cheatMenu = {1, "CHEATS", cheats};
 	int i, extra = currentRole == ONLINE_HOST ? 2 : 1;
 	int split = originalCount + extra > MENU_ROWS;
 	int first = split ? MENU_ROWS - extra - 2 : originalCount - 1;
@@ -90,6 +99,7 @@ static void render(int reopen)
 	if (!currentRole)
 		page = 0;
 	if (page == 2) {
+		appendRow(&cheatMenu, -1);
 		appendRow(&previous, -1);
 	} else if (page == 1) {
 		for (i = first; i < originalCount - 1; ++i)
@@ -109,11 +119,29 @@ static void render(int reopen)
 		NATIVE(vaCoopPauseClose, void (*)(int))(menuPlayer);
 		NATIVE(vaCoopPauseCursor, void (*)(int, int))(menuPlayer, 0);
 	}
-	NATIVE(vaCoopPauseTitle, void (*)(int, const char*))(menuPlayer, page == 2 ? "HOST OPTIONS" : 0);
+	NATIVE(vaCoopPauseTitle, void (*)(int, const char*))(menuPlayer,
+	    page == 2 ? "HOST OPTIONS" : 0);
 	NATIVE(vaCoopPauseButtons, void (*)(int, int, coopPauseButton_t*))(menuPlayer, displayCount, displayRows);
 	if (reopen)
 		NATIVE(vaCoopPauseShow, void (*)(int, void (*)(void*)))(menuPlayer,
-		    page ? back : originalRows[originalCount - 1].callback);
+		    page ? back : nativeBack);
+}
+
+/*
+ * NAME : showMenu
+ * DESCRIPTION : Preserve the native Main-menu cancel callback independently of its rows.
+ * NOTES : Mod Menu can replace a row, so the last button is not a safe Back callback.
+ * ARGS : Native player and original cancel action.
+ * RETURN :
+ * AUTHOR : Troy "Metroynome" Pruitt
+ */
+static void showMenu(int player, void (*cancel)(void*))
+{
+	if (captureBack) {
+		nativeBack = cancel;
+		captureBack = 0;
+	}
+	NATIVE(vaCoopPauseShow, void (*)(int, void (*)(void*)))(player, page ? back : cancel);
 }
 
 /*
@@ -185,7 +213,7 @@ static void back(void* unused)
 /*
  * NAME : hostOptions
  * DESCRIPTION : Open the host-only options submenu.
- * NOTES : No host settings are implemented yet.
+ * NOTES : Cheats use a separate module-owned page with the native menu style.
  * ARGS : Unused native callback context.
  * RETURN :
  * AUTHOR : Troy "Metroynome" Pruitt
@@ -197,6 +225,23 @@ static void hostOptions(void* unused)
 		return;
 	page = 2;
 	render(1);
+}
+
+/*
+ * NAME : cheats
+ * DESCRIPTION : Open the host's module-owned cheats page.
+ * NOTES : Native campaign cheats are not changed by this menu.
+ * ARGS : Unused native callback context.
+ * RETURN :
+ * AUTHOR : Troy "Metroynome" Pruitt
+ */
+static void cheats(void* unused)
+{
+	(void)unused;
+	if (sessionRole() != ONLINE_HOST)
+		return;
+	if (coopCheatsMenuOpen(menuLoader, menuPlayer))
+		returnFromCheats = 1;
 }
 
 /*
@@ -245,9 +290,11 @@ static void setButtons(int player, int count, coopPauseButton_t* buttons)
 	int i, screen = coopSessionScreen();
 	currentRole = sessionRole();
 	if (screen == 1 && count > 0 && count <= MENU_ROWS) {
+		captureBack = 1;
 		menuPlayer = player;
 		originalCount = count;
-		page = 0;
+		page = returnFromCheats ? 2 : 0;
+		returnFromCheats = 0;
 		for (i = 0; i < count; ++i)
 			originalRows[i] = buttons[i];
 		render(0);
@@ -275,12 +322,21 @@ static void setButtons(int player, int count, coopPauseButton_t* buttons)
  */
 void coopPauseReset(const moduleApi_t* loader)
 {
+	coopCheatsMenuReset(loader);
 	if (hookCall && WORD(hookCall) == (0x0c000000 | ((u32)setButtons >> 2))) {
 		WORD(hookCall) = originalCall;
 		loader->flushCache(0);
 		loader->flushCache(2);
 	}
+	if (showCall && WORD(showCall) == (0x0c000000 | ((u32)showMenu >> 2))) {
+		WORD(showCall) = originalShowCall;
+		loader->flushCache(0);
+		loader->flushCache(2);
+	}
 	hookCall = 0;
+	showCall = captureBack = 0;
+	returnFromCheats = 0;
+	nativeBack = 0;
 	ownerLevel = originalCount = pendingQuit = 0;
 }
 
@@ -297,17 +353,26 @@ void coopPauseUpdate(const moduleApi_t* loader, const onlineApi_t* online)
 	u32 call, buttons;
 	int role;
 	transport = online;
+	menuLoader = loader;
+	if (sessionRole() == ONLINE_HOST)
+		coopCheatsMenuUpdate(loader);
+	else
+		coopCheatsMenuReset(loader);
 	if (ownerLevel && ownerLevel != Level)
 		coopPauseReset(loader);
 	if (Level != 21 && Level != 22)
 		return;
 	call = GetAddressImmediate(&vaCoopPauseButtonsCall);
 	buttons = GetAddressImmediate(&vaCoopPauseButtons);
-	if (!hookCall && call && buttons && WORD(call) == (0x0c000000 | (buttons >> 2))) {
+	if (!hookCall && call && buttons && WORD(call) == (0x0c000000 | (buttons >> 2)) &&
+	    WORD(call + 0x0c) == (0x0c000000 | (GetAddressImmediate(&vaCoopPauseShow) >> 2))) {
 		hookCall = call;
 		ownerLevel = Level;
 		originalCall = WORD(call);
+		showCall = call + 0x0c;
+		originalShowCall = WORD(showCall);
 		WORD(call) = 0x0c000000 | ((u32)setButtons >> 2);
+		WORD(showCall) = 0x0c000000 | ((u32)showMenu >> 2);
 		loader->flushCache(0);
 		loader->flushCache(2);
 	}

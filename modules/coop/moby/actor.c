@@ -1,4 +1,4 @@
-#include "bladeball.h"
+#include "actor.h"
 #include <librac4/moby.h>
 #include <librac4/interop.h>
 
@@ -8,7 +8,7 @@
  * NAME : healthAddress
  * DESCRIPTION : Follow the verified native target-variable interface.
  * NOTES : Never uses a pointer supplied by the peer.
- * ARGS : Local Blade Ball address.
+ * ARGS : Local replicated actor address.
  * RETURN : Health address or zero when this instance has no target interface.
  * AUTHOR : Troy "Metroynome" Pruitt
  */
@@ -22,14 +22,14 @@ static u32 healthAddress(u32 moby)
 }
 
 /*
- * NAME : bladeballStateValid
+ * NAME : actorStateValid
  * DESCRIPTION : Reject nonfinite or out-of-range presentation fields.
  * NOTES : Health minus one denotes an instance without a health interface.
  * ARGS : Captured or decoded state.
  * RETURN : Nonzero for valid values.
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-int bladeballStateValid(const bladeballState_t* state)
+int actorStateValid(const actorState_t* state)
 {
 	int i;
 	if (!(state->health >= -1 && state->health <= 10000000) ||
@@ -44,14 +44,14 @@ int bladeballStateValid(const bladeballState_t* state)
 }
 
 /*
- * NAME : bladeballCapture
- * DESCRIPTION : Capture the verified Blade Ball presentation and critical fields.
+ * NAME : actorCapture
+ * DESCRIPTION : Capture verified native presentation and critical fields.
  * NOTES : Native host update remains responsible for all enemy decisions.
  * ARGS : Local instance and output state.
  * RETURN : Nonzero for valid state.
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-int bladeballCapture(u32 moby, bladeballState_t* state)
+int actorCapture(u32 moby, actorState_t* state)
 {
 	int i;
 	u32 health = healthAddress(moby);
@@ -69,7 +69,7 @@ int bladeballCapture(u32 moby, bladeballState_t* state)
 	state->animSpeed = state->animId == 255 ? 0 : *(float*)(moby + 0x48);
 	state->removed = state->state < 0;
 	state->reserved = 0;
-	return bladeballStateValid(state);
+	return actorStateValid(state);
 }
 
 /*
@@ -80,7 +80,7 @@ int bladeballCapture(u32 moby, bladeballState_t* state)
  * RETURN :
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-static void presentAnimation(u32 moby, const bladeballState_t* state)
+static void presentAnimation(u32 moby, const actorState_t* state)
 {
 	u32 model = WORD(moby + 0x24), sequence;
 	u32 snap = GetAddressImmediate(&vaCoopMobySnapAnimation);
@@ -99,14 +99,14 @@ static void presentAnimation(u32 moby, const bladeballState_t* state)
 }
 
 /*
- * NAME : bladeballPresent
+ * NAME : actorPresent
  * DESCRIPTION : Present authoritative state without invoking guest enemy AI.
  * NOTES : Native post-update still owns model transforms and collision-grid maintenance.
  * ARGS : Local instance, interpolated state and safe-animation-pass flag.
  * RETURN :
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-void bladeballPresent(u32 moby, const bladeballState_t* state, int animate)
+void actorPresent(u32 moby, const actorState_t* state, int animate)
 {
 	int i;
 	u32 health = healthAddress(moby);

@@ -2,6 +2,111 @@
 
 ## Scope and status
 
+### Experimental extension, 2026-11-29
+
+The first Cheats-screen test exposed a wrong Extras callback match: it pushed
+screen 0x17 (Stats), not 0x14 (Cheats). The pending constructor hook then remained
+armed and intercepted a later normal Cheats visit. Open now calls the verified
+GuiMenu_PushScreen directly with 0x14. Catacrom's registration table at 0x003b10e8
+has MenuCheats_Start (0x005c2298) in entry 0x14; its Init calls CreateWidgets at
+0x005c2ff8. Prefix-only function matches were insufficient evidence for callback
+identity. The constructor hook now restores itself immediately after our one-row
+construction, and an unrelated-screen timeout cancels an unconsumed request.
+Focused C checks cover direct routing, immediate hook restoration and aborting
+the wrong-screen path without modifying the normal cheat descriptor. Live
+verification of the corrected route and both independent menu entries is pending.
+
+The pause submenu Back action now preserves the original GuiSupport Show callback
+at the call immediately after the native button-list call. Using the last row's
+callback was incorrect when that row was Mod Menu and caused a reopen loop.
+Both hooks are guarded and restored together. A focused C check covers returning
+through Host Options to native cancel while Mod Menu occupies the last row.
+
+`ui/cheats.c` reuses the actual native Cheats screen for Host Options. Only while
+this screen is ours, its constructor builds one row through guarded temporary
+row-count patches. The first native descriptor is backed up, given our callback
+and restored on exit; the campaign cheat byte used during construction is restored
+before the constructor returns. Native input and wrapped description assets remain
+in use. No native campaign cheat is saved or toggled by our callback. Focused C
+checks cover temporary limits, description, byte/descriptor restoration and hook
+cleanup. NTSC-U Station/Catacrom addresses were matched against their overlays;
+the native UI still needs a live check.
+
+`moby/dropship.c` adds Catacrom class 0x205c to the existing actor registry.
+Native updater 0x00489d60 initializes the ship through the 0x2090 actor-control
+interface, then can disable its own updates; the separate controller updater
+0x0048e750 drives flight through its locally bound actor at PVar+0x170.
+The guest preserves initial native binding, then suppresses only a controller
+whose linked ship is owned by the guest registry. No controller pointers or
+scripts are transmitted. Enemy wakes still use the encounter adapter.
+
+Discovery includes disabled dropships, whose departure/hiding is a critical
+state, rather than only discovering still-flying actors. Disabled actors no
+longer occupy movement batches. Focused C checks cover late binding to an
+already-departed ship, linked-controller suppression, unrelated-controller
+fallback and safe reset/slot reuse. Build and relocation checks pass; live
+flight, animation, repeated ship reuse and mission progression remain unverified.
+
+The first join-after-controller-expansion test exposed a transport capacity bug:
+Online still had four persistent channel slots. Encounter, object, controller and
+player channels filled them before the initial world snapshot, so the guest's
+save-selection handoff waited indefinitely for host-session metadata. Online now
+has eight slots for the seven Co-op channels plus one spare. This is an internal
+capacity change; API and wire versions are unchanged. Install matching updated
+Online binaries on both peers. A focused queue check must cover all seven
+channels concurrently, event backpressure and independent receive consumption.
+
+The first live Striker check found matching registry bindings and host health
+updates, but guest model swaps were blocked by the multiplayer loaded-class
+list. `striker.c` now validates the Cooperative class-index/model-pointer tables
+used by native MB_SwapMasterFile (0x00268110 and 0x002675c0). Both peers' live
+tables contain all four normal/Qwark models. Host firing behavior remains under
+investigation; do not mark Striker combat verified.
+
+GC_Wave's moby callback is a one-time initializer that disables itself. Wave
+timers therefore apply through the module update, after native initialization,
+rather than waiting for another moby callback or for its state to leave zero.
+
+Host Options now has a module-owned Cheats page. The distance option sends a
+flag in world snapshots and temporarily extends only separation-limit class
+0x247b's PVar+0x00 radius. The native updater still clears its own warning/countdown
+through its normal in-range path. Turning the cheat off restores the original
+radius only for the same native lifetime and variable block. Focused C checks
+cover role ownership, on/off restoration and slot reuse; gameplay remains pending.
+
+The verified Blade Ball path now lives in `actor.c`; its presentation helpers are
+shared with new normal/ghost/Qwark DZ Striker adapters. A torso is a separate
+replicated actor, resolved through its local legs' PVar+0x5f0 link. Its wire
+identity uses the parent's UID; its own native UID and generation still protect
+local lifetime checks. Model variants use native MB_SwapMasterFile
+(Catacrom 0x00544c78), preserving GetMobySkinBase's value for the old class.
+
+`controllers.c` handles Catacrom wave-pylon 0x2402, objective marker 0x26eb and
+GC_Wave 0x2112 scalar timers. Pylon completion runs the native states in order,
+including linked-object cleanup and objective callbacks. Wave pointers, lists,
+spawn masks and trigger latches stay local; encounter replay still owns wakes.
+
+`lightning.c` observes the two native 0x2018 factories through their interface
+table (0x00220c30). It sends world endpoints and effect lifetimes; the guest uses
+native default-style effects and normal fade/cleanup. Custom style profiles and
+owner pointers are not serialized. Endpoint positions are at
+FXU_CubicLineEndPoint+0x10. Their +0x30 fields are not positions.
+
+`cinematics.c` hooks Catacrom's cinematic-controller PlayNextQueuedMovie call,
+scene continuation and three UpdateModeScene calls. Matching guest queues wait
+for the host's selected scene. A guarded skip-decision instruction prevents
+guest skips and replays host skips through native scene cleanup. There is no
+network copying of scene frames, stream chunks or actor pointers. MPEG movies,
+late connection during an existing scene, unmatched queues and starts outside
+these traced call sites remain unsupported. This is start/skip coordination,
+not frame-perfect timeline synchronization.
+
+All extensions remain NTSC-U Catacrom prototypes. Build/relocation checks and
+focused C checks cover actor binding/lifetime handling and scene hook ownership;
+they do not establish live enemy, controller or cinematic correctness. Keep
+their checklist rows unverified until gameplay checks pass. The earlier verified
+Blade Ball checkpoint below remains separate.
+
 Replace the generic snapshot experiment, rather than layering a second driver over it. Initial adapter: NTSC-U Catacrom Blade Balls (class 0x099c). Other enemies, pickups, vehicles and destructibles are deliberately outside this first adapter. The existing encounter code remains responsible only for replaying the host's native wake/spawn operations. It is not a second moby state replication backend.
 
 The direct Online module remains the transport. This is a Guber-inspired object replication design, not a claim that Medius or native Guber events are running in campaign. No native netObject pointer is overwritten. Shared Co-op player, camera/HUD, menu and level-transition functionality remains separate.
@@ -63,6 +168,48 @@ The slideshow report was reproduced with regular incoming motion (roughly 30 pla
 Binding now saves updateDist and sets it to 255 for the replicated lifetime. Reset restores the original distance only while this module still owns that exact lifetime and callback. The actual C model checks cover setting/restoring distance and leaving another callback owner's settings alone. NTSC-U build and relocation comparison passed. Visual animation quality still needs user confirmation; this measurement proves position application, not complete combat replication.
 
 The follow-up live check found all three active identities bound with matching positions, but guest mode 0x0570 retained no-animation (0x40), whereas host mode 0x5530 did not. Both had the same model, 23 joints, scale and bangles. Clearing only that flag on the running guest made animation frames advance (for example 28.5 to 31.5 on one replica), instead of remaining frozen. Presentation now follows the host's no-animation bit; reset restores the original bit alongside the update-enable bits. Do not copy all mode flags: damage decisions remain host-owned.
+
+## Striker visibility and motion queue follow-up
+
+Live Catacrom inspection found disabled Striker legs with still-visible child torsos.
+Host capture now derives child hiding from the tracked parent's lifetime and native
+torso link. It does not identify children by UID zero alone. Hiding is reversible
+when that parent becomes active again.
+
+Motion batches previously advanced on a timer even while the input channel remained
+queued. Same-channel coalescing could discard entire actor subsets before transport
+submission. Online API 4 exposes sendPending; Co-op retains and refreshes the same
+batch until submission before rotating to other actors. This is queue fairness,
+not UDP delivery acknowledgement. Actual-source model checks and NTSC-U builds
+passed; fresh visual verification remains pending.
+
+The following live sample still measured only about three motion-sequence changes
+per actor per second (24 changes in eight seconds across ten visible records).
+All intervals were clamped to 150 ms, leaving visible holds between samples.
+The next build uses Online API 5's two-to-one movement priority without changing
+the Online wire protocol or its 256-byte RPC buffers. Co-op uses the existing
+224-byte payload capacity for up to five motion records, keeps Striker parts in
+the same batch, and skips hidden/dormant parts. Interpolation can cover up to
+400 ms and starts from the current displayed pose. Critical health/state events
+no longer snap that pose to a motion target. This is still pending live comparison.
+
+Projectile presentation now lives in moby/projectiles.c. Traced Catacrom factories
+are generic bolts at 0x003d7ae8 (class 0x1b35) and mounted-turret shots at 0x004ba3c8
+(class 0x1b79). The wrappers preserve the original EE scalar/vector ABI and host
+return values. A 64-event FIFO sends up to three events per 220-byte batch over
+the eighth Online channel; batches are retained and acknowledged, with duplicate
+sequences ignored. Guest replay uses local emitter lookup and zero native damage.
+Stable guest constructor data remains owned until its native projectile is gone;
+reset destroys only matching guest projectile lifetimes before releasing it.
+The separate Landstalker shell factory/class 0x2052 is not covered. Do not claim
+every 70 mm variant is verified until the user's firing turret is identified.
+
+Actual-source model checks cover queue retention, parent hiding, movement-priority
+fairness, firing batch ACK/deduplication, zero guest damage arguments, invalid
+owner/nonfinite coordinate rejection, constructor-data lifetime and cleanup. Cheat
+checks cover two independent native rows, descriptor/cheat-byte restoration,
+both-player healing, guest host-option following, OFF behavior and death handling.
+NTSC-U build and relocation checks passed; native gameplay remains a separate check.
 
 ## Regular player flinch
 

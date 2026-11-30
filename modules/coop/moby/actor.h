@@ -1,9 +1,9 @@
-#ifndef DL_COOP_BLADEBALL_H
-#define DL_COOP_BLADEBALL_H
+#ifndef DL_COOP_ACTOR_H
+#define DL_COOP_ACTOR_H
 
 #include "module.h"
 
-typedef struct bladeballState {
+typedef struct actorState {
 	/* 0x00 */ float position[3];
 	/* 0x0c */ float rotation[3];
 	/* 0x18 */ float health;
@@ -16,10 +16,10 @@ typedef struct bladeballState {
 	/* 0x29 */ u8 animFlags;
 	/* 0x2a */ u8 removed;
 	/* 0x2b */ u8 reserved;
-} bladeballState_t;
+} actorState_t;
 
-int bladeballCapture(u32 moby, bladeballState_t* state);
-void bladeballPresent(u32 moby, const bladeballState_t* state, int animate);
-int bladeballStateValid(const bladeballState_t* state);
+int actorCapture(u32 moby, actorState_t* state);
+void actorPresent(u32 moby, const actorState_t* state, int animate);
+int actorStateValid(const actorState_t* state);
 
 #endif

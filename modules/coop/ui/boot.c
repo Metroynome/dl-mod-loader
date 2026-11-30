@@ -123,8 +123,8 @@ static u32 profileInputAddress, profileInputWords[2];
 static u32 profileInputTrampoline[4] __attribute__((aligned(16)));
 static bootButton_t choices[] = {
 	{1, "SPLIT SCREEN", chooseSplit},
-	{1, "HOST", chooseHost},
-	{1, "JOIN", chooseJoin}
+	{1, "HOST GAME", chooseHost},
+	{1, "JOIN GAME", chooseJoin}
 };
 static bootButton_t savedButtons[] = {
 	{1, endpointLabels[0], selectEndpoint},
@@ -761,9 +761,9 @@ static void profileMenuInput(int player)
 			selectedEndpoint = cursor;
 		if (held & (PAD_SQUARE | PAD_CIRCLE)) {
 			if ((u32)cursor < 4) {
-				if (pressed & PAD_SQUARE)
+				if (pressed & PAD_CIRCLE)
 					openProfileEditor();
-				else if (pressed & PAD_CIRCLE)
+				else if (pressed & PAD_SQUARE)
 					removeProfile();
 			}
 			return;
@@ -789,7 +789,7 @@ static void drawProfileHelp(void)
 		return;
 	text = profileAction == PROFILE_EDIT ? "\x10 EDIT   \x12 BACK" :
 	    profileAction == PROFILE_DELETE ? "\x10 DELETE   \x12 BACK" :
-	    "\x10 CONNECT   \x13 EDIT   \x11 DELETE";
+	    "\x10 CONNECT   \x11 EDIT   \x13 DELETE";
 	width = gfxGetFontWidth(text, -1, 1);
 	scale = width > SCREEN_WIDTH - 24 ? (SCREEN_WIDTH - 24) / width : 1;
 	gfxScreenSpaceBox(0, (SCREEN_HEIGHT - 40.0f) / SCREEN_HEIGHT, 1, 40.0f / SCREEN_HEIGHT, 0x60000000);

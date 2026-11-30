@@ -1,8 +1,14 @@
 #include <librac4/player.h>
 #include "include/coop.h"
 #include "world.h"
-#include "objects.h"
-#include "encounters.h"
+#include "moby/objects.h"
+#include "moby/controllers.h"
+#include "moby/lightning.h"
+#include "moby/cinematics.h"
+#include "moby/dropship.h"
+#include "moby/projectiles.h"
+#include "cheats.h"
+#include "moby/encounters.h"
 #include "ui/connection.h"
 #include "ui/boot.h"
 #include "ui/session.h"
@@ -41,6 +47,8 @@ typedef struct coopInput {
 	/* 0x40 */ u32 objectBytes;
 	/* 0x44 */ u8 objects[COOP_OBJECT_BYTES];
 } coopInput_t;
+
+typedef char coopInputFits[(sizeof(coopInput_t) <= ONLINE_MESSAGE_BYTES) ? 1 : -1];
 
 static void rawPad(void* controller, u8* sample, int size, void* context);
 static void drawView(int screen, int frustum, int first, int last);
@@ -886,6 +894,12 @@ static void deactivate(void)
 	coopConnectionDeactivate();
 	coopEncountersReset(loader);
 	coopObjectsReset();
+	dropshipReset();
+	coopControllersReset();
+	coopLightningReset();
+	coopProjectilesReset(loader);
+	coopCinematicsReset(loader);
+	coopCheatsReset();
 	releasePads();
 	if (menu && tab)
 		menu->removeTab(tab);
@@ -1090,8 +1104,16 @@ void moduleUpdate(void)
 	coopPauseUpdate(loader, online);
 	coopBootUpdate();
 	coopEncountersUpdate(loader, online, moduleExports.enabled);
+	if (online)
+		online->prioritize(moduleExports.enabled ? COOP_INPUT_CHANNEL : 0);
 	coopWorldUpdate(loader, online, moduleExports.enabled);
+	coopCheatsUpdate(loader, online, moduleExports.enabled);
 	coopObjectsUpdate(loader, online, moduleExports.enabled, coopWorldReady(), 1);
+	dropshipUpdate(loader, online, moduleExports.enabled);
+	coopControllersUpdate(loader, online, moduleExports.enabled);
+	coopLightningUpdate(loader, online, moduleExports.enabled);
+	coopProjectilesUpdate(loader, online, moduleExports.enabled);
+	coopCinematicsUpdate(loader, online, moduleExports.enabled);
 	if (!moduleExports.enabled || !supported()) {
 		moduleExports.state = !moduleExports.enabled ? COOP_OFF : COOP_UNSUPPORTED;
 		connected = spawned = 0;

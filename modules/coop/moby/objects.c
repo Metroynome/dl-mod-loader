@@ -1,5 +1,8 @@
 #include "objects.h"
-#include "bladeball.h"
+#include "actor.h"
+#include "striker.h"
+#include "dropship.h"
+#include "../include/coop.h"
 #include <librac4/moby.h>
 #include <librac4/game.h>
 #include <librac4/map.h>
@@ -10,11 +13,11 @@
 #define EVENT_MAGIC (0x34454344)
 #define MOTION_MAGIC (0x344d4344)
 #define OBJECT_LIMIT (128)
-#define MOTION_BATCH (4)
+#define MOTION_BATCH (5)
 #define EVENT_RETRY (22118400)
 #define MOTION_INTERVAL (4915200)
 #define INTERPOLATION_MIN (4915200)
-#define INTERPOLATION_MAX (22118400)
+#define INTERPOLATION_MAX (58982400) /* Cover a slow batch without a visible hold between samples. */
 #define WORD(address) (*(volatile u32*)(address))
 
 typedef enum objectEventKind {
@@ -76,20 +79,23 @@ typedef struct replicatedObject {
 	/* 0x14 */ u32 lastEvent;
 	/* 0x18 */ u32 received;
 	/* 0x1c */ u32 interval;
-	/* 0x20 */ bladeballState_t state;
-	/* 0x4c */ bladeballState_t previous;
+	/* 0x20 */ actorState_t state;
+	/* 0x4c */ actorState_t previous;
 	/* 0x78 */ u32 motionSequence;
 	/* 0x7c */ u8 originalDistance;
-	/* 0x7d */ u8 reserved[3];
+	/* 0x7d */ u8 child;
+	/* 0x7e */ u16 oClass;
+	/* 0x80 */ s16 parentUid;
+	/* 0x82 */ u16 reserved;
 } replicatedObject_t;
 
 typedef char objectMotionSize[(sizeof(objectMotion_t) == 0x1c) ? 1 : -1];
 typedef char objectEventSize[(sizeof(objectEvent_t) == 0x40) ? 1 : -1];
 typedef char objectMotionFits[(sizeof(objectMotionPacket_t) == COOP_OBJECT_BYTES) ? 1 : -1];
-typedef char replicatedObjectSize[(sizeof(replicatedObject_t) == 0x80) ? 1 : -1];
+typedef char replicatedObjectSize[(sizeof(replicatedObject_t) == 0x84) ? 1 : -1];
 
 static void replicaUpdate(void* pointer);
-static void trackHost(u32 moby, u32 start, u32 end);
+static void trackHost(u32 moby, u32 start, u32 end, int parentUid);
 
 static replicatedObject_t objects[OBJECT_LIMIT];
 static objectMotionPacket_t receivedMotion, outgoingMotion;
@@ -115,14 +121,15 @@ static u32 objectTicks(void)
 /*
  * NAME : coopObjectsEnemyClass
  * DESCRIPTION : Preserve encounter wake classification independently of adapter support.
- * NOTES : Only Blade Balls have a replication adapter in this first rewrite.
+ * NOTES : Striker torso children are tracked through their encounter-spawned root.
  * ARGS : Native class ID.
  * RETURN : Nonzero for an encounter-controlled enemy.
  * AUTHOR : Troy "Metroynome" Pruitt
  */
 int coopObjectsEnemyClass(u16 oClass)
 {
-	return oClass == MOBY_ID_ENEMY_BLADE_BALL || oClass == MOBY_ID_ENEMY_ROBOT_ZOMBIE || oClass == MOBY_ID_ENEMY_DZ_STRIKER_LEGS;
+	return oClass == MOBY_ID_ENEMY_BLADE_BALL || oClass == MOBY_ID_ENEMY_ROBOT_ZOMBIE ||
+	    strikerIsLegs(oClass) || dropshipIsClass(oClass);
 }
 
 /*
@@ -156,8 +163,29 @@ static int sameLifetime(const replicatedObject_t* object, u32 start, u32 end)
 {
 	u32 moby = object->moby;
 	return object->allocated && moby >= start && moby < end &&
-	    *(u16*)(moby + 0xbc) == MOBY_ID_ENEMY_BLADE_BALL && *(s16*)(moby + 0xb2) == object->uid &&
+	    strikerSameClass(*(u16*)(moby + 0xbc), object->oClass) && *(s16*)(moby + 0xb2) == object->uid &&
 	    *(u8*)(moby + 0x2d) == object->generation;
+}
+
+/*
+ * NAME : coopObjectsOwns
+ * DESCRIPTION : Check whether a guest actor is bound to an authoritative registry lifetime.
+ * NOTES : Used to suppress only the flight controller belonging to a replicated dropship.
+ * ARGS : Local actor address.
+ * RETURN : Nonzero for a bound guest lifetime.
+ * AUTHOR : Troy "Metroynome" Pruitt
+ */
+int coopObjectsOwns(u32 moby)
+{
+	u32 start, end;
+	int i;
+	if (currentRole != ONLINE_JOIN || !coopObjectsBounds(&start, &end))
+		return 0;
+	for (i = 0; i < OBJECT_LIMIT; ++i)
+		if (objects[i].moby == moby && sameLifetime(&objects[i], start, end) &&
+		    WORD(moby + 0xa8) == (u32)replicaUpdate)
+			return 1;
+	return 0;
 }
 
 /*
@@ -197,7 +225,7 @@ void coopObjectsReset(void)
  * RETURN :
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-static void packMotion(int id, const bladeballState_t* state, objectMotion_t* motion)
+static void packMotion(int id, const actorState_t* state, objectMotion_t* motion)
 {
 	int i;
 	memset(motion, 0, sizeof(*motion));
@@ -225,7 +253,7 @@ static void packMotion(int id, const bladeballState_t* state, objectMotion_t* mo
  * RETURN : Nonzero for valid fields.
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-static int unpackMotion(const objectMotion_t* motion, bladeballState_t* state)
+static int unpackMotion(const objectMotion_t* motion, actorState_t* state)
 {
 	int i;
 	if (motion->reserved)
@@ -238,7 +266,7 @@ static int unpackMotion(const objectMotion_t* motion, bladeballState_t* state)
 	state->animSpeed = motion->animSpeed * (1.0f / 256);
 	state->animId = motion->animId;
 	state->animFlags = motion->animFlags;
-	return bladeballStateValid(state);
+	return actorStateValid(state);
 }
 
 /*
@@ -257,7 +285,7 @@ static void replicaUpdate(void* pointer)
 		return;
 	for (i = 0; i < OBJECT_LIMIT; ++i) {
 		replicatedObject_t* object = &objects[i];
-		bladeballState_t view;
+		actorState_t view;
 		float fraction;
 		if (object->moby != moby || !sameLifetime(object, start, end))
 			continue;
@@ -277,14 +305,15 @@ static void replicaUpdate(void* pointer)
 				view.position[j] = object->previous.position[j] + delta * fraction;
 			view.rotation[j] = object->previous.rotation[j] + angle * fraction;
 		}
-		bladeballPresent(moby, &view, 1);
+		if (strikerApplyClass(moby, object->oClass))
+			actorPresent(moby, &view, 1);
 		return;
 	}
 }
 
 /*
  * NAME : captureHost
- * DESCRIPTION : Discover Blade Ball lifetimes and retain each critical event until acknowledged.
+ * DESCRIPTION : Discover supported enemy lifetimes and retain each critical event until acknowledged.
  * NOTES : Native update/health/reward logic runs exclusively on the host.
  * ARGS : Pool bounds.
  * RETURN :
@@ -296,14 +325,34 @@ static void captureHost(u32 start, u32 end)
 	u32 moby;
 	for (i = 0; i < objectCount; ++i) {
 		replicatedObject_t* object = &objects[i];
-		bladeballState_t next = object->state;
+		actorState_t next = object->state;
 		if (!sameLifetime(object, start, end))
 			next.removed = 1;
 		else if (*(s8*)(object->moby + 0x20) < 0)
 			next.removed = 1;
-		else if (!bladeballCapture(object->moby, &next))
+		else if (!actorCapture(object->moby, &next))
 			continue;
-		if (next.removed != object->state.removed || next.state != object->state.state ||
+		if (!next.removed && strikerIsLegs(object->oClass) && (next.mode & MOBY_MODE_BIT_DISABLED))
+			next.mode |= MOBY_MODE_BIT_HIDDEN;
+		if (object->child && !next.removed) {
+			int parent;
+			for (parent = 0; parent < objectCount; ++parent) {
+				replicatedObject_t* legs = &objects[parent];
+				if (!legs->child && legs->uid == object->parentUid &&
+				    sameLifetime(legs, start, end) &&
+				    strikerGetTorso(legs->moby, start, end) == object->moby) {
+					/* The torso can retain its draw flags after its legs stop drawing. */
+					if (legs->state.removed || (legs->state.mode & 3) == 3 ||
+					    (legs->state.mode & MOBY_MODE_BIT_HIDDEN))
+						next.mode |= MOBY_MODE_BIT_HIDDEN;
+					break;
+				}
+			}
+			if (parent == objectCount)
+				next.mode |= MOBY_MODE_BIT_HIDDEN;
+		}
+		if ((!next.removed && *(u16*)(object->moby + 0xbc) != object->oClass) ||
+		    next.removed != object->state.removed || next.state != object->state.state ||
 		    next.health != object->state.health || next.collision != object->state.collision ||
 		    (next.mode & 0xc7) != (object->state.mode & 0xc7)) {
 			if (!++object->revision)
@@ -311,13 +360,22 @@ static void captureHost(u32 start, u32 end)
 			object->acknowledged = 0;
 			object->lastEvent = 0;
 		}
+		if (!next.removed)
+			object->oClass = *(u16*)(object->moby + 0xbc);
 		object->state = next;
 	}
 	for (moby = start; moby < end && objectCount < OBJECT_LIMIT; moby += 0x100) {
-		if (*(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL || *(s8*)(moby + 0x20) < 0 ||
-		    *(s16*)(moby + 0xb2) <= 0 || (*(u16*)(moby + 0x34) & 3) == 3)
+		if ((*(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL &&
+		    !strikerIsLegs(*(u16*)(moby + 0xbc)) && !dropshipIsClass(*(u16*)(moby + 0xbc))) ||
+		    *(s8*)(moby + 0x20) < 0 || *(s16*)(moby + 0xb2) <= 0 ||
+		    ((*(u16*)(moby + 0x34) & 3) == 3 && !dropshipIsClass(*(u16*)(moby + 0xbc))))
 			continue;
-		trackHost(moby, start, end);
+		trackHost(moby, start, end, -1);
+		if (strikerIsLegs(*(u16*)(moby + 0xbc))) {
+			u32 torso = strikerGetTorso(moby, start, end);
+			if (torso)
+				trackHost(torso, start, end, *(s16*)(moby + 0xb2));
+		}
 	}
 }
 
@@ -329,20 +387,27 @@ static void captureHost(u32 start, u32 end)
  * RETURN :
  * AUTHOR : Troy "Metroynome" Pruitt
  */
-static void trackHost(u32 moby, u32 start, u32 end)
+static void trackHost(u32 moby, u32 start, u32 end, int parentUid)
 {
 	replicatedObject_t* object;
 	int i;
 	if (objectCount >= OBJECT_LIMIT || moby < start || moby >= end || ((moby - start) & 255) ||
-	    *(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL || *(s16*)(moby + 0xb2) <= 0)
+	    (!strikerIsTorso(*(u16*)(moby + 0xbc)) &&
+	    *(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL && !strikerIsLegs(*(u16*)(moby + 0xbc)) &&
+	    !dropshipIsClass(*(u16*)(moby + 0xbc))) ||
+	    (parentUid < 0 && *(s16*)(moby + 0xb2) <= 0) ||
+	    (strikerIsTorso(*(u16*)(moby + 0xbc)) && parentUid <= 0))
 		return;
 	for (i = 0; i < objectCount; ++i)
 		if (objects[i].moby == moby && sameLifetime(&objects[i], start, end))
 			return;
 	object = &objects[objectCount];
-	if (!bladeballCapture(moby, &object->state))
+	if (!actorCapture(moby, &object->state))
 		return;
 	object->allocated = 1;
+	object->oClass = *(u16*)(moby + 0xbc);
+	object->child = parentUid > 0;
+	object->parentUid = parentUid;
 	object->moby = moby;
 	object->uid = *(s16*)(moby + 0xb2);
 	object->generation = *(u8*)(moby + 0x2d);
@@ -363,7 +428,7 @@ void coopObjectsWake(u32 moby)
 	u32 start, end;
 	if (currentRole == ONLINE_HOST && currentLevel == Level && currentMission == Mission->ActiveMission &&
 	    !Mission->Loading && coopObjectsBounds(&start, &end))
-		trackHost(moby, start, end);
+		trackHost(moby, start, end, -1);
 }
 
 /*
@@ -387,8 +452,8 @@ static void makeEvent(int id, objectEvent_t* event)
 	event->kind = object ? object->state.removed ? OBJECT_REMOVE : object->created ? OBJECT_STATE : OBJECT_CREATE : OBJECT_SYNC;
 	if (!object)
 		return;
-	event->uid = object->uid;
-	event->oClass = MOBY_ID_ENEMY_BLADE_BALL;
+	event->uid = object->child ? object->parentUid : object->uid;
+	event->oClass = object->oClass;
 	event->generation = object->generation;
 	event->state = object->state.state;
 	event->collision = object->state.collision;
@@ -399,7 +464,7 @@ static void makeEvent(int id, objectEvent_t* event)
 
 /*
  * NAME : bindGuest
- * DESCRIPTION : Bind a create event to exactly one locally spawned Blade Ball.
+ * DESCRIPTION : Bind a create event to exactly one locally spawned enemy or linked torso.
  * NOTES : Missing local spawns are retried through unacknowledged events, never fabricated.
  * ARGS : Registry entry, authoritative identity and pool bounds.
  * RETURN : Nonzero after a safe binding.
@@ -410,12 +475,18 @@ static int bindGuest(replicatedObject_t* object, const objectEvent_t* event, u32
 	u32 moby, found = 0;
 	int i;
 	for (moby = start; moby < end; moby += 0x100) {
-		if (*(u16*)(moby + 0xbc) != MOBY_ID_ENEMY_BLADE_BALL || *(s16*)(moby + 0xb2) != event->uid ||
+		if ((strikerIsTorso(event->oClass) ? !strikerIsLegs(*(u16*)(moby + 0xbc)) :
+		    !strikerSameClass(*(u16*)(moby + 0xbc), event->oClass)) ||
+		    *(s16*)(moby + 0xb2) != event->uid ||
 		    *(s8*)(moby + 0x20) < 0)
 			continue;
 		if (found)
 			return 0;
-		found = moby;
+		if (strikerIsLegs(*(u16*)(moby + 0xbc)) && !strikerGetTorso(moby, start, end))
+			return 0;
+		if (dropshipIsClass(event->oClass) && !dropshipReady(moby))
+			return 0;
+		found = strikerIsTorso(event->oClass) ? strikerGetTorso(moby, start, end) : moby;
 	}
 	if (!found || WORD(found + 0xa8) < 0x00100000 || WORD(found + 0xa8) >= 0x02000000)
 		return 0;
@@ -427,7 +498,10 @@ static int bindGuest(replicatedObject_t* object, const objectEvent_t* event, u32
 	object->originalMode = *(u16*)(found + 0x34);
 	object->originalDistance = *(u8*)(found + 0x30);
 	object->generation = *(u8*)(found + 0x2d);
-	object->uid = event->uid;
+	object->uid = *(s16*)(found + 0xb2);
+	object->child = strikerIsTorso(event->oClass);
+	object->parentUid = object->child ? event->uid : -1;
+	object->oClass = event->oClass;
 	object->allocated = 1;
 	WORD(found + 0xa8) = (u32)replicaUpdate;
 	/* Host motion must reach the native post-update even outside the guest's update radius. */
@@ -447,7 +521,7 @@ static void receiveEvent(const onlineApi_t* online, u32 start, u32 end, u32 now)
 {
 	objectEvent_t event;
 	replicatedObject_t* object;
-	bladeballState_t state;
+	actorState_t state;
 	int bytes = online->receive(OBJECT_CHANNEL, &event, sizeof(event));
 	if (bytes != sizeof(event) || event.magic != EVENT_MAGIC || !event.epoch || !event.revision ||
 	    event.level != currentLevel || event.mission != currentMission || event.id > OBJECT_LIMIT)
@@ -476,7 +550,8 @@ static void receiveEvent(const onlineApi_t* online, u32 start, u32 end, u32 now)
 		synchronized = 1;
 	} else {
 		if (!synchronized || event.epoch != epoch || !event.id || event.uid <= 0 ||
-		    event.oClass != MOBY_ID_ENEMY_BLADE_BALL || event.motion.id != event.id ||
+		    (event.oClass != MOBY_ID_ENEMY_BLADE_BALL && !strikerIsLegs(event.oClass) &&
+		     !strikerIsTorso(event.oClass) && !dropshipIsClass(event.oClass)) || event.motion.id != event.id ||
 		    (event.kind != OBJECT_CREATE && event.kind != OBJECT_STATE && event.kind != OBJECT_REMOVE))
 			return;
 		object = &objects[event.id - 1];
@@ -493,7 +568,8 @@ static void receiveEvent(const onlineApi_t* online, u32 start, u32 end, u32 now)
 				return;
 			if (!state.removed && !object->allocated && (event.kind != OBJECT_CREATE || !bindGuest(object, &event, start, end)))
 				return;
-			if (object->allocated && (!sameLifetime(object, start, end) || object->uid != event.uid)) {
+			if (object->allocated && (!sameLifetime(object, start, end) || (object->child ? object->parentUid : object->uid) != event.uid ||
+			    !strikerSameClass(object->oClass, event.oClass))) {
 				if (!state.removed)
 					return;
 				object->allocated = 0;
@@ -509,9 +585,17 @@ static void receiveEvent(const onlineApi_t* online, u32 start, u32 end, u32 now)
 				object->state.mode = state.mode;
 				object->state.collision = state.collision;
 			}
+			object->oClass = event.oClass;
 			object->revision = event.revision;
-			if (object->allocated)
-				bladeballPresent(object->moby, &object->state, 0);
+			if (object->allocated) {
+				actorState_t view = object->state;
+				int i;
+				/* Health/state events must not snap ahead of the displayed motion. */
+				if (object->motionSequence && !view.removed)
+					for (i = 0; i < 3; ++i)
+						view.position[i] = ((float*)(object->moby + 0x10))[i];
+				actorPresent(object->moby, &view, 0);
+			}
 		}
 	}
 	event.kind = OBJECT_ACK;
@@ -535,7 +619,7 @@ static void receiveMotion(const objectMotionPacket_t* packet, int bytes, u32 sta
 	for (i = 0; i < packet->count; ++i) {
 		const objectMotion_t* motion = &packet->objects[i];
 		replicatedObject_t* object;
-		bladeballState_t next;
+		actorState_t next;
 		u32 interval;
 		if (!motion->id || motion->id > OBJECT_LIMIT)
 			continue;
@@ -552,6 +636,14 @@ static void receiveMotion(const objectMotionPacket_t* packet, int bytes, u32 sta
 		if (interval > INTERPOLATION_MAX)
 			interval = INTERPOLATION_MAX;
 		object->previous = object->state;
+		/* Start from the displayed pose if a new sample arrives before the old blend ends. */
+		if (object->motionSequence) {
+			int j;
+			for (j = 0; j < 3; ++j) {
+				object->previous.position[j] = ((float*)(object->moby + 0x10))[j];
+				object->previous.rotation[j] = ((float*)(object->moby + 0xf0))[j];
+			}
+		}
 		object->state = next;
 		object->interval = interval;
 		object->received = now;
@@ -579,7 +671,7 @@ void coopObjectsReceive(const void* data, int bytes)
  * NAME : coopObjectsWrite
  * DESCRIPTION : Attach the current replaceable motion batch to player input.
  * NOTES : Repetition is safe; each object records its last accepted sequence.
- * ARGS : Caller-owned 128-byte destination.
+ * ARGS : Caller-owned COOP_OBJECT_BYTES destination.
  * RETURN : Number of queued bytes.
  * AUTHOR : Troy "Metroynome" Pruitt
  */
@@ -649,7 +741,7 @@ int coopObjectsUpdate(const moduleApi_t* loader, const onlineApi_t* online, int 
 		}
 		return 0;
 	}
-	if ((int)(now - nextMotion) >= 0) {
+	if ((int)(now - nextMotion) >= 0 && !online->sendPending(COOP_INPUT_CHANNEL)) {
 		memset(&outgoingMotion, 0, sizeof(outgoingMotion));
 		outgoingMotion.magic = MOTION_MAGIC;
 		outgoingMotion.epoch = epoch;
@@ -658,16 +750,44 @@ int coopObjectsUpdate(const moduleApi_t* loader, const onlineApi_t* online, int 
 		outgoingMotion.sequence = sequence;
 		for (i = 0; i < objectCount && outgoingMotion.count < MOTION_BATCH; ++i) {
 			int slot = motionCursor++;
+			int child = -1, j;
 			replicatedObject_t* object;
 			if (motionCursor >= objectCount)
 				motionCursor = 0;
 			object = &objects[slot];
-			if (!object->created || object->state.removed)
+			/* Disabled actors, including departed ships, need critical state but no motion. */
+			if (object->child || !object->created || object->state.removed || (object->state.mode & 3) == 3 ||
+			    (object->state.mode & MOBY_MODE_BIT_HIDDEN))
 				continue;
+			if (strikerIsLegs(object->oClass)) {
+				u32 torso = strikerGetTorso(object->moby, start, end);
+				for (j = 0; torso && j < objectCount; ++j)
+					if (objects[j].child && objects[j].parentUid == object->uid && objects[j].moby == torso &&
+					    objects[j].created && !objects[j].state.removed &&
+					    !(objects[j].state.mode & MOBY_MODE_BIT_HIDDEN)) {
+						child = j;
+						break;
+					}
+			}
+			/* Keep linked parts on the same sample instead of splitting them across batches. */
+			if (child >= 0 && outgoingMotion.count + 2 > MOTION_BATCH) {
+				motionCursor = slot;
+				break;
+			}
 			packMotion(slot + 1, &object->state, &outgoingMotion.objects[outgoingMotion.count++]);
+			if (child >= 0)
+				packMotion(child + 1, &objects[child].state, &outgoingMotion.objects[outgoingMotion.count++]);
 		}
 		outgoingBytes = outgoingMotion.count ? 0x10 + outgoingMotion.count * sizeof(objectMotion_t) : 0;
 		nextMotion = now + MOTION_INTERVAL;
+	}
+	else {
+		/* Refresh the same actors while input coalesces; rotate only after transport submission. */
+		for (i = 0; i < outgoingMotion.count; ++i) {
+			int id = outgoingMotion.objects[i].id;
+			if (id > 0 && id <= objectCount)
+				packMotion(id, &objects[id - 1].state, &outgoingMotion.objects[i]);
+		}
 	}
 	for (i = 0; i < objectCount; ++i) {
 		int slot = eventCursor++;

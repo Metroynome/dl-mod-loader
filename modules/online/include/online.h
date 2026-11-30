@@ -5,7 +5,7 @@
 
 #define ONLINE_MAGIC (0x314e4c44)
 #define ONLINE_SERVICE_ID (0x4f4e4c4e)
-#define ONLINE_API_VERSION (3)
+#define ONLINE_API_VERSION (5)
 #define ONLINE_MESSAGE_BYTES (224)
 
 typedef enum onlineCommand {
@@ -59,6 +59,10 @@ typedef struct onlineApi {
 	/* 0x18 */ int (*request)(u32 command, u32 address, u16 hostPort, u16 localPort);
 	/* Backpressure for critical events; retry/acknowledgement belongs to the adapter. */
 	/* 0x1c */ int (*sendEvent)(u32 channel, const void* data, int size);
+	/* Nonzero until this channel's queued snapshot enters the transport. */
+	/* 0x20 */ int (*sendPending)(u32 channel);
+	/* One replaceable movement channel may use two out of three busy sends. */
+	/* 0x24 */ void (*prioritize)(u32 channel);
 } onlineApi_t;
 
 static inline const onlineApi_t* onlineFind(const moduleApi_t* loader)

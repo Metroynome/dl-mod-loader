@@ -1,6 +1,7 @@
 #include "encounters.h"
 #include "objects.h"
-#include "world.h"
+#include "striker.h"
+#include "../world.h"
 #include <librac4/game.h>
 #include <librac4/map.h>
 #include <librac4/interop.h>
@@ -366,7 +367,7 @@ static u32 objectForUid(int uid, u16 oClass)
 	if (uid < 0 || !coopObjectsBounds(&start, &end))
 		return 0;
 	for (moby = start; moby < end; moby += 0x100) {
-		if (*(s16*)(moby + 0xb2) != uid || (oClass && *(u16*)(moby + 0xbc) != oClass))
+		if (*(s16*)(moby + 0xb2) != uid || (oClass && !strikerSameClass(*(u16*)(moby + 0xbc), oClass)))
 			continue;
 		if (found)
 			return 0;
@@ -469,7 +470,7 @@ static void updateWaves(u32 controller)
 		    (pending.wave < 0 || (wave >= 0x100000 && wave <= 0x1fffe10 && WORD(wave + 0x1b0) == controller))) {
 			if (pending.reference >= 0)
 				reference = wave + 0x50 + pending.reference * 0x24;
-			if (!reference || *(u16*)reference == pending.oClass) {
+			if (!reference || strikerSameClass(*(u16*)reference, pending.oClass)) {
 				for (i = 0; i < 3; ++i) {
 					((float*)(moby + 0x10))[i] = pending.position[i];
 					((float*)(moby + 0xf0))[i] = pending.rotation[i];

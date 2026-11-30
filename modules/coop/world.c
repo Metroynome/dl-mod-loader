@@ -1,6 +1,7 @@
 #include <librac4/map.h>
 #include "world.h"
-#include "objects.h"
+#include "moby/objects.h"
+#include "cheats.h"
 #include "ui/session.h"
 #include <librac4/interop.h>
 #include <librac4/game.h>
@@ -11,6 +12,8 @@
 #define WORLD_INTERVAL (30000000)
 #define WORLD_MENU_INTERVAL (5000000)
 #define WORLD_READY (1)
+#define WORLD_UNLIMITED_DISTANCE (2)
+#define WORLD_INFINITE_HEALTH (4)
 #define WORD(address) (*(volatile u32*)(address))
 
 typedef struct coopWorld {
@@ -359,6 +362,8 @@ int coopWorldUpdate(const moduleApi_t* loader, const onlineApi_t* online, int en
 		captureHits(now, ready);
 	size = online->receive(WORLD_CHANNEL, &frame, sizeof(frame));
 	if (role == ONLINE_JOIN && size == sizeof(frame) && frame.magic == WORLD_MAGIC) {
+		coopCheatsSetRemote((frame.flags & WORLD_UNLIMITED_DISTANCE) != 0,
+		    (frame.flags & WORLD_INFINITE_HEALTH) != 0);
 		hostSessionValid = (frame.flags & WORLD_READY) && (frame.level == 21 || frame.level == 22) &&
 		    frame.mission >= 0 && frame.mission < 64 && frame.missionLink >= -1 && frame.missionLink < 256;
 		if (hostSessionValid) {
@@ -402,6 +407,10 @@ int coopWorldUpdate(const moduleApi_t* loader, const onlineApi_t* online, int en
 	frame.mission = ready ? (int)WORD(GetAddressImmediate(&vaMissionIndex)) : -1;
 	frame.missionLink = Mission->ActiveMission;
 	frame.flags = ready ? WORLD_READY : 0;
+	if (coopCheatsUnlimitedDistance())
+		frame.flags |= WORLD_UNLIMITED_DISTANCE;
+	if (coopCheatsInfiniteHealth())
+		frame.flags |= WORLD_INFINITE_HEALTH;
 	frame.hitEpoch = hitEpoch;
 	for (i = 0; i < 2; ++i)
 		frame.hitSequence[i] = hitSequence[i];
