@@ -1,5 +1,6 @@
 /* Bounded, allocation-free INI persistence. Temporary values are committed
  * only after the complete file validates. File writes handle short writes. */
+#include "dlstorage.h"
 #include "config.h"
 
 #define io       (moduleConfigApi())
@@ -59,7 +60,7 @@ static int prepare(const char* mod, const moduleConfigField_t* f, int n, char* p
 			if (same(f[j].key, f[i].key))
 				return 0;
 	}
-	p = append(path, "host0:dl/config/");
+	p = append(path, DL_ROOT "/config/");
 	p = append(p, mod);
 	*p++ = '.';
 	p = append(p, region);

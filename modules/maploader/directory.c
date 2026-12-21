@@ -1,4 +1,5 @@
 /* Verified NTSC-U multiplayer SDK entry points for the directory RPC helper. */
+#include "dlstorage.h"
 #include "maploader.h"
 #include <sifrpc.h>
 #include <sifcmd.h>
@@ -29,7 +30,7 @@ static int install(void)
 	int fd, size, id = -1, result = -1, q, n;
 	void *raw = 0, *aligned, *remote = 0;
 	SifDmaTransfer_t dma;
-	fd = mapApi->open("host0:dl/mods/utils/mapscan.irx", 1, 0);
+	fd = mapApi->open(DL_ROOT "/mods/utils/mapscan.irx", 1, 0);
 	if (fd < 0)
 		return -1;
 	size = CALL(0x12b740, int (*)(int, int, int))(fd, 0, 2);

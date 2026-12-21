@@ -94,6 +94,9 @@ EE_CFLAGS := -std=gnu99 -Os -fno-inline -G0 -Wall -W -ffreestanding -fno-builtin
 ifeq ($(REGION),ntscu)
 EE_CFLAGS += -DNTSC -DDL_NTSC -DRAC4_NTSC
 endif
+ifeq ($(STORAGE),usb)
+EE_CFLAGS += -DDL_USB
+endif
 EE_INCS := -Iinclude -I. -I$(PS2SDK)/ee/include -I$(PS2SDK)/common/include -I$(WORK)/include $(EE_INCS)
 EE_LDFLAGS += -nostdlib -nostartfiles -G0 -Wl,--gc-sections -Wl,-T,$(LINKFILE)
 OBJECTS := $(addprefix $(OBJDIR)/,$(EE_OBJS))
@@ -129,7 +132,13 @@ $(LIB_LINK_ARCHIVE): $(LIB_ARCHIVE)
 	$(EE_OBJCOPY) --prefix-symbols=$(LIB_NAMESPACE) $< $@
 endif
 
-$(OBJDIR)/%.o: $(SOURCE_DIR)/%.c $(LIB_ARCHIVE) Makefile.eeglobal $(wildcard $(MODULE)/Makefile.defs)
+.PHONY: storage-check
+$(OBJDIR)/storage.txt: storage-check
+	@mkdir -p $(@D)
+	@echo "$(if $(filter usb,$(STORAGE)),usb,host)" > $@.new
+	@cmp -s $@.new $@ || mv $@.new $@
+
+$(OBJDIR)/%.o: $(SOURCE_DIR)/%.c $(OBJDIR)/storage.txt $(LIB_ARCHIVE) Makefile.eeglobal $(wildcard $(MODULE)/Makefile.defs)
 	@mkdir -p $(@D)
 	$(EE_CC) $(EE_CFLAGS) $(EE_INCS) -c $< -o $@
 $(OBJDIR)/%.o: $(SOURCE_DIR)/%.S $(LIB_ARCHIVE) Makefile.eeglobal $(wildcard $(MODULE)/Makefile.defs)

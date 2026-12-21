@@ -8,3 +8,4 @@ campaign-test 0
 multiplayer-test 0
 online disabled // choose campaign, local, online, or a supported combination
 coop disabled // choose campaign, local, online, or a supported combination
+survival disabled // choose campaign, local, online, or a supported combination

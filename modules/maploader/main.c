@@ -1,7 +1,9 @@
 /* Standalone Custom Maps tab. Map selection is independent of menu internals;
  * file IO and game hooks live in files.c and multiplayer.c respectively. */
+#include "dlstorage.h"
 #include "modules/modmenu/include/modmenu.h"
 #include "maploader.h"
+#include "survival.h"
 #include <libdl/gamesettings.h>
 #include <libdl/map.h>
 
@@ -49,6 +51,15 @@ void mapMessage(const char* message)
 {
 	copy(status, message, sizeof(status));
 	dirty = 1;
+}
+
+static int selectRules(int index)
+{
+	if (mapApi->context != DL_CONTEXT_LOCAL || !mapApi->findService)
+		return 0;
+	const survivalMapApi_t* service = mapApi->findService(SURVIVAL_MAP_SERVICE, SURVIVAL_API_VERSION);
+	return service && service->selectRules(index >= 0 && index < mapCount &&
+	                                      mapRecords[index].forcedMode == SURVIVAL_MODE);
 }
 
 static int reloadMap(void)
@@ -124,6 +135,8 @@ static void applyGameMode(u8 gameMode)
 	int chargeboots = options->GameFlags.MultiplayerGameFlags.SpawnWithChargeboots;
 	int infiniteAmmo = options->GameFlags.MultiplayerGameFlags.UnlimitedAmmo;
 	u32 i;
+	if (selectRules(mapSelection))
+		return;
 	if (settings->GameRules != gameMode) {
 		((void (*)(int))0x1608d0)(gameMode);
 		for (i = 0; i < sizeof(options->GameFlags.Raw); ++i)
@@ -335,6 +348,7 @@ static void selectMap(void* context, int index)
 		}
 	} else
 		clear(0);
+	selectRules(mapSelection);
 	menu->close();
 }
 
@@ -478,6 +492,7 @@ static void deactivate(void)
 	playedGame = 0;
 	commandFinish(FORGE_ERROR_INACTIVE);
 	mapHopCancel();
+	selectRules(-1);
 	mapRestoreBase();
 	mapDisableHooks();
 	mapScanRelease();
@@ -493,7 +508,7 @@ int moduleInit(const moduleApi_t* api)
 	 * configuration remains disabled; read once at boot. */
 	{
 		char flag = 0;
-		int fd = api->open("host0:dl/maploader-online.txt", 1, 0);
+		int fd = api->open(DL_ROOT "/maploader-online.txt", 1, 0);
 		if (fd >= 0) {
 			if (api->read(fd, &flag, 1) == 1 && flag == '1')
 				mapAllowOnline = 1;
@@ -551,6 +566,8 @@ void moduleUpdate(void)
 			dirty = 1;
 	}
 	commandTick(scanResult);
+	if (context == 1 && !mapScanActive())
+		selectRules(mapSelection);
 	if (context == 1 && mapSelection < 0)
 		mapRestoreBase();
 	if (context == 1 && mapSelection >= 0)

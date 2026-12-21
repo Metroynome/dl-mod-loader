@@ -52,10 +52,16 @@ _assets: build/mapscan/mapscan.irx build/online/online.irx
 	  test ! -f "$$asset" || cp "$$asset" "$$dest/"; \
 	done
 
-build/mapscan/mapscan.irx: $(wildcard iop/mapscan/*) include/mapscan.h
+.PHONY: storage-check
+build/storage.txt: storage-check
+	@mkdir -p build
+	@echo "$(if $(filter usb,$(STORAGE)),usb,host)" > $@.new
+	@cmp -s $@.new $@ || mv $@.new $@
+
+build/mapscan/mapscan.irx: build/storage.txt $(wildcard iop/mapscan/*) include/mapscan.h include/dlstorage.h
 	mkdir -p build/mapscan
 	cp -R iop/mapscan/. build/mapscan/
-	$(MAKE) -C build/mapscan
+	$(MAKE) -C build/mapscan -B
 
 build/online/online.irx: $(wildcard modules/online/iop/*) modules/online/transport.h include/module.h include/types.h
 	mkdir -p build/online

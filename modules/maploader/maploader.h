@@ -13,6 +13,7 @@
 typedef struct mapRecord {
 	/* 0x00 */ char filename[FORGE_FILENAME_SIZE];
 	/* 0x81 */ char name[32];
+	/* 0xa1 */ u8 forcedMode;
 	/* 0xa4 */ u32 version;
 	/* 0xa8 */ u32 base;
 	/* 0xac */ u32 wad;

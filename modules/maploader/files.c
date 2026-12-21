@@ -1,9 +1,12 @@
+#include "dlstorage.h"
 #include "maploader.h"
+#include "survival.h"
 #include <libdl/map.h>
 
 #ifndef MAP_SEEK
 #define MAP_SEEK ((int (*)(int, int, int))0x12b740)
 #endif
+#define MAP_WAD_LIMIT (0x0100b800) /* Mountain Pass Survival */
 #define MAP_SCAN_STEPS (32)
 #define MAP_SCAN_TICKS (589824) /* 2 ms at the EE's 294.912 MHz. */
 #ifndef MAP_SCAN_CLOCK
@@ -76,13 +79,22 @@ int mapReadExact(int fd, void* dest, u32 size)
 	return 1;
 }
 
+static const survivalMapApi_t* survivalService(void)
+{
+	if (mapApi->context != DL_CONTEXT_LOCAL || !mapApi->findService)
+		return 0;
+	return mapApi->findService(SURVIVAL_MAP_SERVICE, SURVIVAL_API_VERSION);
+}
+
 int mapOpenPart(const mapRecord_t* map, const char* extension)
 {
 	char path[176];
 	u32 pos = 0;
+	if (map->forcedMode && !survivalService())
+		return -1;
 	if (!validName(map->filename, sizeof(map->filename)))
 		return -1;
-	append(path, &pos, "host0:dl/");
+	append(path, &pos, DL_ROOT "/");
 	append(path, &pos, map->filename);
 #if DL_MODULE_REGION == 2
 	append(path, &pos, ".pal");
@@ -135,7 +147,7 @@ int mapReadInfo(const mapRecord_t* map, char* author, char* description)
 	author[0] = description[0] = 0;
 	if (!validName(map->filename, sizeof(map->filename)))
 		return 0;
-	append(path, &pos, "host0:dl/");
+	append(path, &pos, DL_ROOT "/");
 	append(path, &pos, map->filename);
 	append(path, &pos, ".version");
 	fd = mapApi->open(path, 1, 0);
@@ -176,7 +188,7 @@ static void copyName(char* to, const char* from)
 static int validRecord(const mapRecord_t* m)
 {
 	return validName(m->filename, sizeof(m->filename)) && validName(m->name, 32) && mapIdToMask(m->base) != 0 &&
-	       (m->wad || m->world) && m->wad <= 0x1000000 && m->world <= 0x400000 && m->sound <= 0x400000 &&
+	       (m->wad || m->world) && m->wad <= MAP_WAD_LIMIT && m->world <= 0x400000 && m->sound <= 0x400000 &&
 	       m->radar <= 0x27400;
 }
 
@@ -197,7 +209,7 @@ static int inspect(mapRecord_t* m)
 	char path[176];
 	u32 pos = 0;
 	int fd, n, total = 0, code;
-	append(path, &pos, "host0:dl/");
+	append(path, &pos, DL_ROOT "/");
 	append(path, &pos, m->filename);
 	append(path, &pos, ".version");
 	fd = mapApi->open(path, 1, 0);
@@ -216,15 +228,26 @@ static int inspect(mapRecord_t* m)
 	}
 	if (mapApi->close(fd) < 0)
 		return -1;
-	if (total < 48 || *(int*)data < 0 || *(short*)(data + 8))
+	if (total < 48 || *(int*)data < 0)
 		return 0;
+	int mode = *(short*)(data + 8);
+	if (mode && (mode != SURVIVAL_MODE || !survivalService()))
+		return 0;
+	m->forcedMode = mode;
 	m->version = *(u32*)data;
 	m->base = *(u32*)(data + 4);
 	for (n = 0; n < 32 && data[16 + n]; ++n)
 		m->name[n] = data[16 + n];
 	code = mapOpenPart(m, ".code");
 	if (code >= 0) {
+		const survivalMapApi_t* service = mode ? survivalService() : 0;
+		int accepted = service && mapReadExact(code, data, 32) &&
+		               service->accept((const u32*)data, MAP_SEEK(code, 0, 2));
 		mapApi->close(code);
+		if (!accepted)
+			return 0;
+		mapApi->print("maploader: Survival candidate: %s\n", m->filename);
+	} else if (mode) {
 		return 0;
 	}
 	n = partSize(m, ".wad");

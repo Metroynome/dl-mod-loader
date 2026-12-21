@@ -1,4 +1,5 @@
 /* Offline directory enumeration only. No USB drivers or network dependency. */
+#include "dlstorage.h"
 #include <loadcore.h>
 #include <ioman.h>
 #include <sifcmd.h>
@@ -25,7 +26,7 @@ static void* dispatch(int command, void* data, int size)
 			dclose(directory);
 		directory = -1;
 		if (command == MAP_DIRECTORY_OPEN) {
-			directory = dopen("host0:dl", 0);
+			directory = dopen(DL_ROOT, 0);
 			reply.status = directory < 0 ? directory : 1;
 		}
 	} else if (command == MAP_DIRECTORY_NEXT && directory >= 0) {

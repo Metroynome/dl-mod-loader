@@ -1,6 +1,7 @@
 /* NTSC-U Deadlocked loading hooks, derived from Horizon's maploader.c.
  * File reads use the loader's resident hostfs API; no Horizon state is needed. */
 #include "maploader.h"
+#include "survival.h"
 #include <libdl/game.h>
 #include <libdl/gamesettings.h>
 #include <libdl/map.h>
@@ -207,6 +208,25 @@ void mapClearLoad(void)
 static mapRecord_t* selectedMap(void)
 {
 	return mapSelection >= 0 && mapSelection < mapCount ? &mapRecords[mapSelection] : 0;
+}
+
+static void hookedMapLoad(int a0, int a1)
+{
+	((void (*)(int, int))0x004ea128)(a0, a1);
+	mapRecord_t* map = selectedMap();
+	if (!overrideActive || !hostLoaded || !map || map->forcedMode != SURVIVAL_MODE ||
+	    mapApi->context != DL_CONTEXT_LOCAL)
+		return;
+	const survivalMapApi_t* service = mapApi->findService(SURVIVAL_MAP_SERVICE, SURVIVAL_API_VERSION);
+	if (!service)
+		return;
+	busy = 1;
+	int fd = mapOpenPart(map, ".code");
+	if (fd >= 0) {
+		service->load(fd, map->version, map->base);
+		mapApi->close(fd);
+	}
+	busy = 0;
 }
 
 static void hookedTable(u32 start, u32 count, u8* dest, u32 level)
@@ -446,6 +466,8 @@ void mapInstallHooks(void)
 		mapQuickLoadBegin();
 	if (!selectedMap() || (isInGame() && mapHopResult != 1))
 		quickLoadEnd();
+	if (WORD(0x004a8180) == JAL(hookedMapLoad))
+		WORD(0x004a8180) = JAL(0x004ea128);
 	for (i = 0; i < sizeof(hooks) / sizeof(hooks[0]); ++i) {
 		loadHook_t* hook = &hooks[i];
 		/* Horizon remains resident after logout. Replace only its identified
@@ -475,6 +497,11 @@ void mapInstallHooks(void)
 			changed = 1;
 		}
 	}
+	if (local && WORD(0x004a8180) == JAL(0x004ea128) && selectedMap() &&
+	    selectedMap()->forcedMode == SURVIVAL_MODE) {
+		WORD(0x004a8180) = JAL(hookedMapLoad);
+		changed = 1;
+	}
 	if (changed) {
 		mapApi->flushCache(0);
 		mapApi->flushCache(2);
@@ -491,6 +518,8 @@ void mapDisableHooks(void)
 {
 	u32 i;
 	quickLoadEnd();
+	if (WORD(0x004a8180) == JAL(hookedMapLoad))
+		WORD(0x004a8180) = JAL(0x004ea128);
 	for (i = 0; i < sizeof(hooks) / sizeof(hooks[0]); ++i) {
 		loadHook_t* hook = &hooks[i];
 		if (WORD(hook->address) == JAL(hook->replacement))

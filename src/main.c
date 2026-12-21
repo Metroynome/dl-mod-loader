@@ -4,6 +4,7 @@
  * Memory: discovery at a0000; code, table and state follow. Modules start at
  * the aligned loader end, or at 02000000 when expanded EE RAM is available.
  */
+#include "dlstorage.h"
 #include "module.h"
 #include "config.h"
 #include "exception.h"
@@ -217,7 +218,7 @@ static void installExceptionHandler(void)
 	STATE->exceptionAttempted = 1;
 	if (DL_LOADER_DISCOVERY_ADDRESS < EXCEPTION_ADDRESS + EXCEPTION_MEMORY_SIZE && MODULE_START > EXCEPTION_ADDRESS)
 		return; /* The loader itself must never overlap the fixed handler. */
-	fd = fileOpen("host0:dl/mods/debug/exceptionhandler.bin", 1, 0);
+	fd = fileOpen(DL_ROOT "/mods/debug/exceptionhandler.bin", 1, 0);
 	if (fd < 0) {
 		printf("loader: optional exception handler unavailable (%d)\n", fd);
 		return;
@@ -436,7 +437,7 @@ static void loadModule(const char* name, u32 modes, char names[MODULE_LIMIT][112
 		printf("loader: module limit reached: %s\n", name);
 		return;
 	}
-	strcpy(path, "host0:dl/mods/");
+	strcpy(path, DL_ROOT "/mods/");
 	strcat(path, filename);
 	fd = fileOpen(path, 1, 0);
 	if (fd < 0) {
@@ -579,11 +580,11 @@ static int loadModuleList(void)
 	u32 modes, lineNumber = 0;
 	int parsed;
 	u32 size = 0;
-	int fd = fileOpen("host0:dl/config/modules.txt", 1, 0);
+	int fd = fileOpen(DL_ROOT "/config/modules.txt", 1, 0);
 	int count = 0, valid = 1;
 	/* The config list wins; the root list is a fallback, never merged. */
 	if (fd < 0)
-		fd = fileOpen("host0:dl/modules.txt", 1, 0);
+		fd = fileOpen(DL_ROOT "/modules.txt", 1, 0);
 	if (fd < 0) {
 		printf("loader: modules.txt unavailable (%d)\n", fd);
 		return 0;

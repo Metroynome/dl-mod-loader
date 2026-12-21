@@ -2,6 +2,7 @@
 #include "modules/forge/include/forge.h"
 #include "modules/modmenu/include/modmenu.h"
 #include "freecam.h"
+#include "survival.h"
 #include "../shared/travel.h"
 #include <libdl/game.h>
 #include <libdl/gamesettings.h>
@@ -152,6 +153,9 @@ static void applyGameOptions(void* unused)
 	GameOptions* setup = (GameOptions*)0x1737e8;
 	(void)unused;
 	if (!active())
+		return;
+	const survivalMapApi_t* survival = loader->findService(SURVIVAL_MAP_SERVICE, SURVIVAL_API_VERSION);
+	if (survival && *survival->selected)
 		return;
 	options = gameGetOptions();
 	if (!gameGetSettings() || !options)
