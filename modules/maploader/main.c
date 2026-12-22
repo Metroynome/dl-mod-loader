@@ -324,6 +324,39 @@ static const char* mapLabel(void* context, int index)
 	return index == -1 ? "None" : index < 0 ? mapRetailName(-index) : mapRecords[index].name;
 }
 
+static int pendingMap = -1, confirmYes;
+static u32 pendingRevision;
+
+static int confirmSurvival(u32 pressed)
+{
+	int index = pendingMap;
+	if (!mapStaging() || mapApi->context != DL_CONTEXT_LOCAL || !mapHooksReady() ||
+	    mapLoading() || mapScanActive() || pendingRevision != mapCatalogRevision ||
+	    index < 0 || index >= mapCount || (pressed & 0x1000)) {
+		pendingMap = -1;
+		return 0;
+	}
+	if (pressed & 0x00f0)
+		confirmYes = !confirmYes;
+	menu->drawBox(0, 0, 1, 1, 0x50000000);
+	menu->drawBox(.16f, .33f, .68f, .34f, 0x80404040);
+	menu->drawBox(.17f, .34f, .66f, .32f, 0x80202020);
+	menu->drawText(.21f, .38f, 0x80ffffff, "Switch Game Mode?");
+	menu->drawText(.21f, .46f, 0x80ffffff, "Switch to Survival and its rules?");
+	menu->drawBox(confirmYes ? .26f : .54f, .55f, .20f, .07f, 0x80000060);
+	menu->drawText(.33f, .56f, 0x80ffffff, "Yes");
+	menu->drawText(.62f, .56f, 0x80ffffff, "No");
+	if (!(pressed & 0x4000))
+		return 1;
+	pendingMap = -1;
+	if (confirmYes && choose((void*)(index + 1))) {
+		selectRules(index);
+		mapUpdateName();
+		menu->close();
+	}
+	return 0;
+}
+
 static void selectMap(void* context, int index)
 {
 	(void)context;
@@ -335,6 +368,16 @@ static void selectMap(void* context, int index)
 	}
 	if (index) {
 		index = listEntry(index);
+		if (mapStaging() && mapApi->context == DL_CONTEXT_LOCAL && index >= 0 && index < mapCount &&
+		    mapRecords[index].forcedMode == SURVIVAL_MODE &&
+		    (mapSelection < 0 || mapSelection >= mapCount || mapRecords[mapSelection].forcedMode != SURVIVAL_MODE)) {
+			if (menu->setModal(confirmSurvival)) {
+				pendingMap = index;
+				pendingRevision = mapCatalogRevision;
+				confirmYes = 0;
+			}
+			return;
+		}
 		if (!(index < 0 ? chooseRetail(-index) : choose((void*)(index + 1))))
 			return;
 		if (mapHopInGame()) {
@@ -481,6 +524,10 @@ static int rebuild(int context)
 static void deactivate(void)
 {
 	if (menu) {
+		if (pendingMap >= 0) {
+			menu->setModal(0);
+			pendingMap = -1;
+		}
 		menu->setProgress(0, 0, 0);
 		if (tab)
 			menu->removeTab(tab);

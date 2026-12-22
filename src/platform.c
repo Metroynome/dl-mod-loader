@@ -119,6 +119,9 @@ u32 platformContext(u32 mode)
 			return previousContext = DL_CONTEXT_LOCAL;
 		if (menu == 0xff || menu == 0x136)
 			return previousContext = DL_CONTEXT_LOCAL;
+		/* Results share ID 0x15c with Online Play. Only slot 24 is local. */
+		if (menu == 0x15c && active && active == *(volatile u32*)0x011c70c4)
+			return previousContext = DL_CONTEXT_LOCAL;
 		if (active && active == *(volatile u32*)(0x11c7000 + 0x64 + 0x19 * 4))
 			return previousContext = DL_CONTEXT_LOCAL;
 		/* Start Game's confirmation dialog replaces the active staging object.

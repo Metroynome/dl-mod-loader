@@ -6,7 +6,7 @@
 #ifndef MAP_SEEK
 #define MAP_SEEK ((int (*)(int, int, int))0x12b740)
 #endif
-#define MAP_WAD_LIMIT (0x0100b800) /* Mountain Pass Survival */
+#define MAP_WAD_LIMIT (0x01099000) /* Kavu Island Survival */
 #define MAP_SCAN_STEPS (32)
 #define MAP_SCAN_TICKS (589824) /* 2 ms at the EE's 294.912 MHz. */
 #ifndef MAP_SCAN_CLOCK

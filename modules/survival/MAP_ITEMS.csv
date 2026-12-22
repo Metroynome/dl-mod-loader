@@ -1,0 +1,302 @@
+Map,Version,Item index,Item,Wall,Box weight,Drop weight,Vendor weight,Map callbacks,Offline script
+Kavu Island,12,0,Self Revive,0,0,0,0,init tick consume,Bound
+Kavu Island,12,1,PDA,0,0,0,0,consume,Bound
+Kavu Island,12,2,Berserker Perk,0,0,0,0,-,Bound
+Kavu Island,12,3,Extra Jump Perk,0,0,0,0,init tick,Bound
+Kavu Island,12,4,Double Shot Perk,0,0,0,0,init,Bound
+Kavu Island,12,5,Hoverboots Perk,0,0,0,0,init,Bound
+Kavu Island,12,6,Speed Mod Perk,0,0,0,0,init,Bound
+Kavu Island,12,7,Impact Mod Perk,0,0,0,0,init,Bound
+Kavu Island,12,8,Area Mod Perk,0,0,0,0,init,Bound
+Kavu Island,12,9,Ammo Mod Perk,0,0,0,0,init,Bound
+Kavu Island,12,10,Vampire Perk,0,0,0,0,init,Bound
+Kavu Island,12,11,Will o' the Wisp Perk,0,0,0,0,-,Bound
+Kavu Island,12,12,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Kavu Island,12,13,Move Speed Upgrade,1,0,0,0,consume,Bound
+Kavu Island,12,14,Health Upgrade,1,0,0,0,consume,Bound
+Kavu Island,12,15,Damage Upgrade,1,0,0,0,consume,Bound
+Kavu Island,12,16,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Kavu Island,12,17,Quad,0,0.5,0,0,consume,Bound
+Kavu Island,12,18,Shield,0,0.5,0,0,consume,Bound
+Kavu Island,12,19,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Kavu Island,12,20,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Kavu Island,12,21,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Kavu Island,12,22,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Kavu Island,12,23,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Kavu Island,12,24,Vox,0,1.5,0,0,consume,Bound
+Kavu Island,12,25,Reset Random Gate,0,0.3,0,0,consume,Bound
+Kavu Island,12,26,Dread Token,0,3,0,0.5,consume,Bound
+Kavu Island,12,27,Speed Mod,0,1,0,1,consume,Bound
+Kavu Island,12,28,Area Mod,0,1,0,1,consume,Bound
+Kavu Island,12,29,Impact Mod,0,1,0,1,consume,Bound
+Kavu Island,12,30,Ammo Mod,0,1,0,1,consume,Bound
+Kavu Island,12,31,Jackpot Mod,0,0.5,0,0,consume,Bound
+Kavu Island,12,32,Xp Mod,0,0.5,0,0,consume,Bound
+Kavu Island,12,33,Max Ammo,0,0,1,0,consume,Bound
+Kavu Island,12,34,Nuke,0,0,1,0,consume,Bound
+Kavu Island,12,35,Double Bolts,0,0,1,0,consume,Bound
+Kavu Island,12,36,Double Xp,0,0,1,0,consume,Bound
+Kavu Island,12,37,Freeze Mobs,0,0,1,0,consume,Bound
+Kavu Island,12,38,Full Heal,0,0,1,0,consume,Bound
+Oozla,42,0,Self Revive,0,0,0,0,init tick consume,Bound
+Oozla,42,1,Move Speed Upgrade,1,0,0,0,consume,Bound
+Oozla,42,2,Health Upgrade,1,0,0,0,consume,Bound
+Oozla,42,3,Damage Upgrade,1,0,0,0,consume,Bound
+Oozla,42,4,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Oozla,42,5,Berserker Perk,0,0,0,0,-,Bound
+Oozla,42,6,Hoverboots Perk,0,0,0,0,init,Bound
+Oozla,42,7,Extra Jump Perk,0,0,0,0,init tick,Bound
+Oozla,42,8,Double Shot Perk,0,0,0,0,init,Bound
+Oozla,42,9,Speed Mod Perk,0,0,0,0,init,Bound
+Oozla,42,10,Impact Mod Perk,0,0,0,0,init,Bound
+Oozla,42,11,Area Mod Perk,0,0,0,0,init,Bound
+Oozla,42,12,Ammo Mod Perk,0,0,0,0,init,Bound
+Oozla,42,13,Vampire Perk,0,0,0,0,init,Bound
+Oozla,42,14,Will o' the Wisp Perk,0,0,0,0,-,Bound
+Oozla,42,15,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Oozla,42,16,Fire Bolt,0,0,0,0,consume,Bound
+Oozla,42,17,Max Ammo,0,0,1,0,consume,Bound
+Oozla,42,18,Nuke,0,0,1,0,consume,Bound
+Oozla,42,19,Double Bolts,0,0,1,0,consume,Bound
+Oozla,42,20,Double Xp,0,0,1,0,consume,Bound
+Oozla,42,21,Freeze Mobs,0,0,1,0,consume,Bound
+Oozla,42,22,Full Heal,0,0,1,0,consume,Bound
+Oozla,42,23,Quad,0,0.5,0,0,consume,Bound
+Oozla,42,24,Shield,0,0.5,0,0,consume,Bound
+Oozla,42,25,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Oozla,42,26,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Oozla,42,27,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Oozla,42,28,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Oozla,42,29,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Oozla,42,30,Vox,0,1.5,0,0,consume,Bound
+Oozla,42,31,Reset Random Gate,0,0.3,0,0,consume,Bound
+Oozla,42,32,Dread Token,0,3,0,0,consume,Bound
+Oozla,42,33,Speed Mod,0,1,0,1,consume,Bound
+Oozla,42,34,Area Mod,0,1,0,1,consume,Bound
+Oozla,42,35,Impact Mod,0,1,0,1,consume,Bound
+Oozla,42,36,Ammo Mod,0,1,0,1,consume,Bound
+Oozla,42,37,Jackpot Mod,0,1,0,1,consume,Bound
+Oozla,42,38,Xp Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,0,Self Revive,0,0,0,0,init tick consume,Bound
+Mountain Pass,51,1,Move Speed Upgrade,1,0,0,0,consume,Bound
+Mountain Pass,51,2,Health Upgrade,1,0,0,0,consume,Bound
+Mountain Pass,51,3,Damage Upgrade,1,0,0,0,consume,Bound
+Mountain Pass,51,4,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Mountain Pass,51,5,Quad,0,0.5,0,0,consume,Bound
+Mountain Pass,51,6,Shield,0,0.5,0,0,consume,Bound
+Mountain Pass,51,7,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Mountain Pass,51,8,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Mountain Pass,51,9,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Mountain Pass,51,10,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Mountain Pass,51,11,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Mountain Pass,51,12,Vox,0,1.5,0,0,consume,Bound
+Mountain Pass,51,13,Reset Random Gate,0,0.3,0,0,consume,Bound
+Mountain Pass,51,14,Dread Token,0,3,0,0,consume,Bound
+Mountain Pass,51,15,Speed Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,16,Area Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,17,Impact Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,18,Ammo Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,19,Jackpot Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,20,Xp Mod,0,1,0,1,consume,Bound
+Mountain Pass,51,21,Max Ammo,0,0,1,0,consume,Bound
+Mountain Pass,51,22,Nuke,0,0,1,0,consume,Bound
+Mountain Pass,51,23,Double Bolts,0,0,1,0,consume,Bound
+Mountain Pass,51,24,Double Xp,0,0,1,0,consume,Bound
+Mountain Pass,51,25,Freeze Mobs,0,0,1,0,consume,Bound
+Mountain Pass,51,26,Full Heal,0,0,1,0,consume,Bound
+Orxon,52,0,Self Revive,0,0,0,0,init tick consume,Bound
+Orxon,52,1,PDA,0,0,0,0,consume,Bound
+Orxon,52,2,Move Speed Upgrade,1,0,0,0,consume,Bound
+Orxon,52,3,Health Upgrade,1,0,0,0,consume,Bound
+Orxon,52,4,Damage Upgrade,1,0,0,0,consume,Bound
+Orxon,52,5,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Orxon,52,6,Quad,0,0.5,0,0,consume,Bound
+Orxon,52,7,Shield,0,0.5,0,0,consume,Bound
+Orxon,52,8,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Orxon,52,9,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Orxon,52,10,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Orxon,52,11,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Orxon,52,12,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Orxon,52,13,Vox,0,1.5,0,0,consume,Bound
+Orxon,52,14,Reset Random Gate,0,0.3,0,0,consume,Bound
+Orxon,52,15,Dread Token,0,3,0,0,consume,Bound
+Orxon,52,16,Speed Mod,0,1,0,1,consume,Bound
+Orxon,52,17,Area Mod,0,1,0,1,consume,Bound
+Orxon,52,18,Impact Mod,0,1,0,1,consume,Bound
+Orxon,52,19,Ammo Mod,0,1,0,1,consume,Bound
+Orxon,52,20,Jackpot Mod,0,1,0,1,consume,Bound
+Orxon,52,21,Xp Mod,0,1,0,1,consume,Bound
+Orxon,52,22,Berserker Perk,0,0,0,0,-,Bound
+Orxon,52,23,Extra Jump Perk,0,0,0,0,init tick,Bound
+Orxon,52,24,Double Shot Perk,0,0,0,0,init,Bound
+Orxon,52,25,Hoverboots Perk,0,0,0,0,init,Bound
+Orxon,52,26,Speed Mod Perk,0,0,0,0,init,Bound
+Orxon,52,27,Impact Mod Perk,0,0,0,0,init,Bound
+Orxon,52,28,Area Mod Perk,0,0,0,0,init,Bound
+Orxon,52,29,Ammo Mod Perk,0,0,0,0,init,Bound
+Orxon,52,30,Vampire Perk,0,0,0,0,init,Bound
+Orxon,52,31,Will o' the Wisp Perk,0,0,0,0,-,Bound
+Orxon,52,32,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Orxon,52,33,Max Ammo,0,0,1,0,consume,Bound
+Orxon,52,34,Nuke,0,0,1,0,consume,Bound
+Orxon,52,35,Double Bolts,0,0,1,0,consume,Bound
+Orxon,52,36,Double Xp,0,0,1,0,consume,Bound
+Orxon,52,37,Freeze Mobs,0,0,1,0,consume,Bound
+Orxon,52,38,Full Heal,0,0,1,0,consume,Bound
+Veldin,45,0,Self Revive,0,0.5,0,0,init tick consume,Bound
+Veldin,45,1,PDA,0,0,0,0,consume,Bound
+Veldin,45,2,Move Speed Upgrade,1,0,0,0,consume,Bound
+Veldin,45,3,Health Upgrade,1,0,0,0,consume,Bound
+Veldin,45,4,Damage Upgrade,1,0,0,0,consume,Bound
+Veldin,45,5,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Veldin,45,6,Quad,0,0.5,0,0,consume,Bound
+Veldin,45,7,Shield,0,0.5,0,0,consume,Bound
+Veldin,45,8,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Veldin,45,9,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Veldin,45,10,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Veldin,45,11,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Veldin,45,12,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Veldin,45,13,Vox,0,1.5,0,0,consume,Bound
+Veldin,45,14,Dread Token,0,3,0,0,consume,Bound
+Veldin,45,15,Speed Mod,0,1,0,1,consume,Bound
+Veldin,45,16,Area Mod,0,1,0,1,consume,Bound
+Veldin,45,17,Impact Mod,0,1,0,1,consume,Bound
+Veldin,45,18,Ammo Mod,0,1,0,1,consume,Bound
+Veldin,45,19,Jackpot Mod,0,1,0,1,consume,Bound
+Veldin,45,20,Xp Mod,0,1,0,1,consume,Bound
+Veldin,45,21,Berserker Perk,0,0,0,0,-,Bound
+Veldin,45,22,Extra Jump Perk,0,0,0,0,init tick,Bound
+Veldin,45,23,Double Shot Perk,0,0,0,0,init,Bound
+Veldin,45,24,Hoverboots Perk,0,0,0,0,init,Bound
+Veldin,45,25,Speed Mod Perk,0,0,0,0,init,Bound
+Veldin,45,26,Impact Mod Perk,0,0,0,0,init,Bound
+Veldin,45,27,Area Mod Perk,0,0,0,0,init,Bound
+Veldin,45,28,Ammo Mod Perk,0,0,0,0,init,Bound
+Veldin,45,29,Vampire Perk,0,0,0,0,init,Bound
+Veldin,45,30,Will o' the Wisp Perk,0,0,0,0,-,Bound
+Veldin,45,31,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Veldin,45,32,Max Ammo,0,0,1,0,consume,Bound
+Veldin,45,33,Nuke,0,0,1,0,consume,Bound
+Veldin,45,34,Double Bolts,0,0,1,0,consume,Bound
+Veldin,45,35,Double Xp,0,0,1,0,consume,Bound
+Veldin,45,36,Freeze Mobs,0,0,1,0,consume,Bound
+Veldin,45,37,Full Heal,0,0,1,0,consume,Bound
+Torval Ruins,35,0,Self Revive,0,0,0,0,init tick consume,Bound
+Torval Ruins,35,1,PDA,0,0,0,0,consume,Bound
+Torval Ruins,35,2,Move Speed Upgrade,1,0,0,0,consume,Bound
+Torval Ruins,35,3,Health Upgrade,1,0,0,0,consume,Bound
+Torval Ruins,35,4,Damage Upgrade,1,0,0,0,consume,Bound
+Torval Ruins,35,5,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Torval Ruins,35,6,Quad,0,0.5,0,0,consume,Bound
+Torval Ruins,35,7,Shield,0,0.5,0,0,consume,Bound
+Torval Ruins,35,8,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Torval Ruins,35,9,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Torval Ruins,35,10,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Torval Ruins,35,11,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Torval Ruins,35,12,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Torval Ruins,35,13,Vox,0,1.5,0,0,consume,Bound
+Torval Ruins,35,14,Dread Token,0,3,0,0,consume,Bound
+Torval Ruins,35,15,Speed Mod,0,1,0,1,consume,Bound
+Torval Ruins,35,16,Area Mod,0,1,0,1,consume,Bound
+Torval Ruins,35,17,Impact Mod,0,1,0,1,consume,Bound
+Torval Ruins,35,18,Ammo Mod,0,1,0,1,consume,Bound
+Torval Ruins,35,19,Jackpot Mod,0,1,0,1,consume,Bound
+Torval Ruins,35,20,Xp Mod,0,1,0,1,consume,Bound
+Torval Ruins,35,21,Berserker Perk,0,0,0,0,-,Bound
+Torval Ruins,35,22,Extra Jump Perk,0,0,0,0,init tick,Bound
+Torval Ruins,35,23,Double Shot Perk,0,0,0,0,init,Bound
+Torval Ruins,35,24,Hoverboots Perk,0,0,0,0,init,Bound
+Torval Ruins,35,25,Speed Mod Perk,0,0,0,0,init,Bound
+Torval Ruins,35,26,Impact Mod Perk,0,0,0,0,init,Bound
+Torval Ruins,35,27,Area Mod Perk,0,0,0,0,init,Bound
+Torval Ruins,35,28,Ammo Mod Perk,0,0,0,0,init,Bound
+Torval Ruins,35,29,Vampire Perk,0,0,0,0,init,Bound
+Torval Ruins,35,30,Will o' the Wisp Perk,0,0,0,0,-,Bound
+Torval Ruins,35,31,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Torval Ruins,35,32,Max Ammo,0,0,1,0,consume,Bound
+Torval Ruins,35,33,Nuke,0,0,1,0,consume,Bound
+Torval Ruins,35,34,Double Bolts,0,0,1,0,consume,Bound
+Torval Ruins,35,35,Double Xp,0,0,1,0,consume,Bound
+Torval Ruins,35,36,Freeze Mobs,0,0,1,0,consume,Bound
+Torval Ruins,35,37,Full Heal,0,0,1,0,consume,Bound
+Valix Lighthouse,46,0,Self Revive,0,0,0,0,init tick consume,Bound
+Valix Lighthouse,46,1,PDA,0,0,0,0,consume,Bound
+Valix Lighthouse,46,2,Move Speed Upgrade,1,0,0,0,consume,Bound
+Valix Lighthouse,46,3,Health Upgrade,1,0,0,0,consume,Bound
+Valix Lighthouse,46,4,Damage Upgrade,1,0,0,0,consume,Bound
+Valix Lighthouse,46,5,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Valix Lighthouse,46,6,Quad,0,0.5,0,0,consume,Bound
+Valix Lighthouse,46,7,Shield,0,0.5,0,0,consume,Bound
+Valix Lighthouse,46,8,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Valix Lighthouse,46,9,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Valix Lighthouse,46,10,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Valix Lighthouse,46,11,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Valix Lighthouse,46,12,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Valix Lighthouse,46,13,Vox,0,1.5,0,0,consume,Bound
+Valix Lighthouse,46,14,Dread Token,0,3,0,0,consume,Bound
+Valix Lighthouse,46,15,Speed Mod,0,1,0,1,consume,Bound
+Valix Lighthouse,46,16,Area Mod,0,1,0,1,consume,Bound
+Valix Lighthouse,46,17,Impact Mod,0,1,0,1,consume,Bound
+Valix Lighthouse,46,18,Ammo Mod,0,1,0,1,consume,Bound
+Valix Lighthouse,46,19,Jackpot Mod,0,1,0,1,consume,Bound
+Valix Lighthouse,46,20,Xp Mod,0,1,0,1,consume,Bound
+Valix Lighthouse,46,21,Berserker Perk,0,0,0,0,-,Bound
+Valix Lighthouse,46,22,Extra Jump Perk,0,0,0,0,init tick,Bound
+Valix Lighthouse,46,23,Double Shot Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,24,Hoverboots Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,25,Speed Mod Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,26,Impact Mod Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,27,Area Mod Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,28,Ammo Mod Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,29,Vampire Perk,0,0,0,0,init,Bound
+Valix Lighthouse,46,30,Will o' the Wisp Perk,0,0,0,0,-,Bound
+Valix Lighthouse,46,31,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Valix Lighthouse,46,32,Max Ammo,0,0,1,0,consume,Bound
+Valix Lighthouse,46,33,Nuke,0,0,1,0,consume,Bound
+Valix Lighthouse,46,34,Double Bolts,0,0,1,0,consume,Bound
+Valix Lighthouse,46,35,Double Xp,0,0,1,0,consume,Bound
+Valix Lighthouse,46,36,Freeze Mobs,0,0,1,0,consume,Bound
+Valix Lighthouse,46,37,Full Heal,0,0,1,0,consume,Bound
+Boldan,15,0,Self Revive,0,0,0,0,init tick consume,Bound
+Boldan,15,1,PDA,0,0,0,0,consume,Bound
+Boldan,15,2,Move Speed Upgrade,1,0,0,0,consume,Bound
+Boldan,15,3,Health Upgrade,1,0,0,0,consume,Bound
+Boldan,15,4,Damage Upgrade,1,0,0,0,consume,Bound
+Boldan,15,5,Critical Hit Upgrade,1,0,0,0,consume,Bound
+Boldan,15,6,Quad,0,0.5,0,0,consume,Bound
+Boldan,15,7,Shield,0,0.5,0,0,consume,Bound
+Boldan,15,8,Infinite Ammo,0,0.5,0,0,tick consume,Bound
+Boldan,15,9,Invisibility Cloak,0,0.5,0,0,tick draw consume,Bound
+Boldan,15,10,Health Tornado,0,0.5,0,0,tick draw consume,Bound
+Boldan,15,11,Randomize Weapon Pickups,0,0.5,0,0,consume,Bound
+Boldan,15,12,Upgrade Equipped Weapon,0,0.9,0,0,consume,Bound
+Boldan,15,13,Vox,0,1.5,0,0,consume,Bound
+Boldan,15,14,Dread Token,0,3,0,2.5,consume,Bound
+Boldan,15,15,Speed Mod,0,1,0,1,consume,Bound
+Boldan,15,16,Area Mod,0,1,0,1,consume,Bound
+Boldan,15,17,Impact Mod,0,1,0,1,consume,Bound
+Boldan,15,18,Ammo Mod,0,1,0,1,consume,Bound
+Boldan,15,19,Jackpot Mod,0,0,0,0,consume,Bound
+Boldan,15,20,Xp Mod,0,0,0,0,consume,Bound
+Boldan,15,21,Extra Jump Perk,0,0,0,0,init tick,Bound
+Boldan,15,22,Double Shot Perk,0,0,0,0,init,Bound
+Boldan,15,23,Hoverboots Perk,0,0,0,0,init,Bound
+Boldan,15,24,Vampire Perk,0,0,0,0,init,Bound
+Boldan,15,25,Earthquake Perk,0,0,0,0,tick consume cooldown,Bound
+Boldan,15,26,Speed Mod Perk,0,0,0,0,init,Bound
+Boldan,15,27,Impact Mod Perk,0,0,0,0,init,Bound
+Boldan,15,28,Area Mod Perk,0,0,0,0,init,Bound
+Boldan,15,29,Ammo Mod Perk,0,0,0,0,init,Bound
+Boldan,15,30,Max Ammo,0,0,1,0,consume,Bound
+Boldan,15,31,Nuke,0,0,1,0,consume,Bound
+Boldan,15,32,Double Bolts,0,0,1,0,consume,Bound
+Boldan,15,33,Double Xp,0,0,1,0,consume,Bound
+Boldan,15,34,Freeze Mobs,0,0,1,0,consume,Bound
+Boldan,15,35,Full Heal,0,0,1,0,consume,Bound
+Boldan,15,36,High Roller,0,0,0,0,init cooldown,Bound
+Boldan,15,37,Bonus Bolts,0,0,0,0,init consume capacity,Bound
+Boldan,15,38,Magic Missile,0,0,0,0,init consume,Bound
+Boldan,15,39,Scavenger,0,0,0,0,init,Bound
+Boldan,15,40,Short Fuse,0,0,0,0,init,Bound
+Boldan,15,41,Smite,0,0,0,0,init tick draw consume,Bound
+Boldan,15,42,Critical Ascension,0,0,0,0,-,Bound

@@ -658,6 +658,16 @@ void loaderTick(u32 layout)
 	platformApi(&loaderApi, mode);
 	loaderApi.size = sizeof(loaderApi);
 	loaderApi.context = platformContext(mode);
+#if DL_MODULE_REGION == 1
+	/* Local Play's in-game camera slider uses 64 units per 100%. */
+	if (loaderApi.context == DL_CONTEXT_LOCAL && *(volatile int*)0x0021de10 > 0 &&
+	    *(volatile u32*)0x00561bb8 == 0x24060040 && *(volatile u32*)0x00561bdc == 0x28430041) {
+		*(volatile u32*)0x00561bb8 = 0x24060140;
+		*(volatile u32*)0x00561bdc = 0x28430141;
+		loaderApi.flushCache(0);
+		loaderApi.flushCache(2);
+	}
+#endif
 	loaderApi.setLifecycle = setLifecycle;
 	loaderApi.restrictContexts = restrictContexts;
 	loaderApi.publishService = publishService;

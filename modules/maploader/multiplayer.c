@@ -191,7 +191,9 @@ void mapUpdateName(void)
 	stagingText(WORD(staging + 0xb0), name);
 	settings = gameGetSettings();
 	if (settings)
-		stagingText(WORD(staging + 0xb4), gameGetGameModeName(settings->GameRules));
+		stagingText(WORD(staging + 0xb4), mapApi->context == DL_CONTEXT_LOCAL &&
+		    mapSelection >= 0 && mapSelection < mapCount && mapRecords[mapSelection].forcedMode == SURVIVAL_MODE
+		    ? "Survival" : gameGetGameModeName(settings->GameRules));
 }
 
 int mapLoading(void)
