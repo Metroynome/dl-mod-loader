@@ -1,4 +1,4 @@
-#include "game.h"
+#include "include/game.h"
 
 /* Forge store data shared by maps using the Torval v35 layout. */
 typedef struct survivalStore {

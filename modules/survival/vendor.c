@@ -1,4 +1,4 @@
-#include "game.h"
+#include "include/game.h"
 #include <libdl/game.h>
 #include <libdl/pad.h>
 #include <libdl/hud.h>

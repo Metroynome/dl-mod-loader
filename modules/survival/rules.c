@@ -1,4 +1,4 @@
-#include "game.h"
+#include "include/game.h"
 #include <libdl/gamesettings.h>
 
 int rulesSelected;

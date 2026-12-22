@@ -42,75 +42,75 @@ The older ISO packages use different scripts. Veldin v13, Orxon v18 and Valix v1
 
 ## Local Play and rules
 
-- [ ] Observed — Selecting Survival overrides Forge and starts Team Deathmatch with Survivor, normal spawns, Chargeboots and all eight weapons enabled.
-- [ ] Wired — No time or kill limit, zero respawn delay, fixed special pickups, no auto-spawn weapons or unlimited ammo. No nodes, flags, hills, Juggernaut or vehicles.
-- [ ] Wired — Health orbs spawn without glass. Verify first spawn and respawn.
-- [ ] Wired — Selecting a retail map restores prior options. Check leaving, restarting and switching maps.
-- [ ] Missing — Other players' overhead health bars and full Survival-specific multiplayer end rules.
-- [ ] Partial — Torval has playable test waves. Mountain Pass v51 also runs waves. Other map names in the catalog do not prove gameplay support.
-- [ ] Map check — Physical PS2 USB startup, stock RAM, repeat loads and map transitions. PCSX2 hostfs is the tested path.
+- [ ] Observed â€” Selecting Survival overrides Forge and starts Team Deathmatch with Survivor, normal spawns, Chargeboots and all eight weapons enabled.
+- [ ] Wired â€” No time or kill limit, zero respawn delay, fixed special pickups, no auto-spawn weapons or unlimited ammo. No nodes, flags, hills, Juggernaut or vehicles.
+- [ ] Wired â€” Health orbs spawn without glass. Verify first spawn and respawn.
+- [ ] Wired â€” Selecting a retail map restores prior options. Check leaving, restarting and switching maps.
+- [ ] Missing â€” Other players' overhead health bars and full Survival-specific multiplayer end rules.
+- [ ] Partial â€” Torval has playable test waves. Mountain Pass v51 also runs waves. Other map names in the catalog do not prove gameplay support.
+- [ ] Map check â€” Physical PS2 USB startup, stock RAM, repeat loads and map transitions. PCSX2 hostfs is the tested path.
 
 ## Rounds and enemy behavior
 
-- [ ] Observed — Robot zombies spawn, approach, attack and die. Confirm contact damage with infinite health off.
+- [ ] Observed â€” Robot zombies spawn, approach, attack and die. Confirm contact damage with infinite health off.
 - [ ] Observed - 20 Swarmers scheduled for round one. Forced test reached 50 live enemies. Check regular increase of 10 per round.
-- [ ] Wired — Clear a wave, wait 45 seconds or press D-pad Up. Check indefinite intermissions after rounds 25, 50 and 75 on all maps.
+- [ ] Wired â€” Clear a wave, wait 45 seconds or press D-pad Up. Check indefinite intermissions after rounds 25, 50 and 75 on all maps.
 - [ ] Wired - Map difficulty, scaled stats, weighted selection, cooldowns, limits and spawn cuboids. Check pacing over a full run.
 - [ ] Partial - All seven Torval entries spawned in a forced test. Check rare rolls in normal play. Torval has no special rounds. Verify special scheduling on a compatible map.
 - [ ] Partial - Regular round bonus wired. Bank vesting and round 50 timing wired. D-pad Up replaces voting.
-- [ ] Partial — Torval damage, kills, XP, bolts and floating numbers observed. Verify red critical hits, mod effects and attacks from later enemies.
+- [ ] Partial â€” Torval damage, kills, XP, bolts and floating numbers observed. Verify red critical hits, mod effects and attacks from later enemies.
 - [ ] Partial - Class cleanup, respawn, sound throttling and distance-based drawing wired. Check performance on physical PS2.
 
 ## Player progression and survival
 
-- [ ] Wired — Torval's basic zombie gives 330 bolts and 20 XP. Check total bolts, kills and XP rollover into Dread Tokens. Initial threshold is 250 XP.
-- [x] Observed — Two players in round one. P2 earned 15 kills, 150 XP and 2,475 bolts independently of P1. Verify purchases and HUD changes separately.
-- [ ] Wired — Self Revive uses the Torval item callback. Check one charge consumed and three seconds of protection.
-- [ ] Wired — Downed state, timed proximity revive, respawn between rounds, weapon retention and all-players-dead game over.
-- [ ] Observed — Local Play results show round reached, kills, deaths, earned bolts and revives. Verified one row with test values. Check split-screen row sorting separately.
+- [ ] Wired â€” Torval's basic zombie gives 330 bolts and 20 XP. Check total bolts, kills and XP rollover into Dread Tokens. Initial threshold is 250 XP.
+- [x] Observed â€” Two players in round one. P2 earned 15 kills, 150 XP and 2,475 bolts independently of P1. Verify purchases and HUD changes separately.
+- [ ] Wired â€” Self Revive uses the Torval item callback. Check one charge consumed and three seconds of protection.
+- [ ] Wired â€” Downed state, timed proximity revive, respawn between rounds, weapon retention and all-players-dead game over.
+- [ ] Observed â€” Local Play results show round reached, kills, deaths, earned bolts and revives. Verified one row with test values. Check split-screen row sorting separately.
 
 ## Shops and weapons
 
-- [ ] Observed — Open the orange shop with Triangle, navigate pages, buy and exit. Verify locked during rounds with the override off.
-- [ ] Partial — Check cost deduction, insufficient funds, limits and actual effects separately. A changed item count alone is insufficient.
-- [ ] Wired — Move Speed, Health, Damage and Critical Hit upgrades. Hold Circle and verify relocation to an unoccupied spot after 15 uses.
-- [ ] Observed — Green vendor upgrades equipped weapons through V10. Verify names, appearance, sound, ammo and V10 cap for each weapon.
-- [ ] Partial — Vendor rolls Speed, Area, Impact, Ammo, Jackpot or XP. Check lower popup, actual Alpha Mod inventory, equipping and weapon effect separately.
-- [ ] Map check — Random weapon acquisition, weapon pickup rerolls and Mystery Box outcomes. Vendor upgrades alone do not verify these.
-- [ ] Wired — Big Al weapons menu, Alpha Mod management and closing the menu cleanly.
-- [ ] Wired — Prestige / Pack-a-Punch eligibility, costs, reset, prestige bonuses and display.
-- [ ] Partial — Mountain Pass bank transactions and interest passed standalone tests. Round integration wired. Pending live checks.
-- [ ] Partial — Test Magma falloff, Arbiter explosions, Fusion penetration and radius, mines, Holoshields and Flail ammo.
+- [ ] Observed â€” Open the orange shop with Triangle, navigate pages, buy and exit. Verify locked during rounds with the override off.
+- [ ] Partial â€” Check cost deduction, insufficient funds, limits and actual effects separately. A changed item count alone is insufficient.
+- [ ] Wired â€” Move Speed, Health, Damage and Critical Hit upgrades. Hold Circle and verify relocation to an unoccupied spot after 15 uses.
+- [ ] Observed â€” Green vendor upgrades equipped weapons through V10. Verify names, appearance, sound, ammo and V10 cap for each weapon.
+- [ ] Partial â€” Vendor rolls Speed, Area, Impact, Ammo, Jackpot or XP. Check lower popup, actual Alpha Mod inventory, equipping and weapon effect separately.
+- [ ] Map check â€” Random weapon acquisition, weapon pickup rerolls and Mystery Box outcomes. Vendor upgrades alone do not verify these.
+- [ ] Wired â€” Big Al weapons menu, Alpha Mod management and closing the menu cleanly.
+- [ ] Wired â€” Prestige / Pack-a-Punch eligibility, costs, reset, prestige bonuses and display.
+- [ ] Partial â€” Mountain Pass bank transactions and interest passed standalone tests. Round integration wired. Pending live checks.
+- [ ] Partial â€” Test Magma falloff, Arbiter explosions, Fusion penetration and radius, mines, Holoshields and Flail ammo.
 
 ## Drops and item effects
 
 Torval owns the roll, cooldown, weighting, pickup and expiration. The kill path uses the recorded killer and damage source class. Check delayed projectile kills after swapping weapons.
 
-- [ ] Partial — Each eligible kill gets Torval's 1% roll. A repeated-selector test produced a Nuke and verified expiry. Confirm a natural kill, pickup sound, icon, 30-second expiry and 10–60 second cooldown.
-- [ ] Wired — Max Ammo refills depleted weapons.
-- [ ] Wired — Nuke clears active enemies without recursive drops. Check wave continuation.
-- [ ] Wired — Double Bolts doubles kill payout for 20 seconds and expires.
-- [ ] Wired — Double XP doubles kill XP for 20 seconds and expires.
-- [ ] Wired — Freeze Mobs pauses AI for 10 seconds while enemies can still take damage.
-- [ ] Wired — Full Heal restores lost health. All six consumption handlers ran in forced pickup tests. Individual results still need gameplay checks.
-- [ ] Partial — Check manual use, auto-use, cooldowns and immediate purchases beyond the six drop items.
-- [ ] Map check — PDA, Quad, Shield, Infinite Ammo, Invisibility Cloak, Health Tornado, Randomize Weapon Pickups, Upgrade Equipped Weapon, Vox and Dread Token. These are entries in Torval's table. Availability varies by source.
-- [ ] Map check — Berserker, Extra Jump, Double Shot, Hoverboots, Speed Mod, Impact Mod, Area Mod, Ammo Mod, Vampire, Will o' the Wisp and Earthquake perks. Check stacking and actual benefits individually.
+- [ ] Partial â€” Each eligible kill gets Torval's 1% roll. A repeated-selector test produced a Nuke and verified expiry. Confirm a natural kill, pickup sound, icon, 30-second expiry and 10â€“60 second cooldown.
+- [ ] Wired â€” Max Ammo refills depleted weapons.
+- [ ] Wired â€” Nuke clears active enemies without recursive drops. Check wave continuation.
+- [ ] Wired â€” Double Bolts doubles kill payout for 20 seconds and expires.
+- [ ] Wired â€” Double XP doubles kill XP for 20 seconds and expires.
+- [ ] Wired â€” Freeze Mobs pauses AI for 10 seconds while enemies can still take damage.
+- [ ] Wired â€” Full Heal restores lost health. All six consumption handlers ran in forced pickup tests. Individual results still need gameplay checks.
+- [ ] Partial â€” Check manual use, auto-use, cooldowns and immediate purchases beyond the six drop items.
+- [ ] Map check â€” PDA, Quad, Shield, Infinite Ammo, Invisibility Cloak, Health Tornado, Randomize Weapon Pickups, Upgrade Equipped Weapon, Vox and Dread Token. These are entries in Torval's table. Availability varies by source.
+- [ ] Map check â€” Berserker, Extra Jump, Double Shot, Hoverboots, Speed Mod, Impact Mod, Area Mod, Ammo Mod, Vampire, Will o' the Wisp and Earthquake perks. Check stacking and actual benefits individually.
 
 ## HUD and map-specific features
 
-- [ ] Observed — Campaign health and XP, bolt counter, elapsed time, round and enemy count. Check token count and icon, intermission countdown and skip prompt.
-- [ ] Wired — Owned passive and automatic items, stack counts, lower reward popup queue and pickup prompts. Check that zero-count items stay hidden.
-- [ ] Partial — Enemy and station blips. Check color and size for enemies, Big Al, Prestige, health, vendor, shop, upgrades, Mystery Box and drops. A radar marker does not implement interaction.
-- [ ] Missing — Full difficulty, pause, vote, revive, round announcement, Double Bolts and Double XP displays.
-- [ ] Map check — Gates, power, objectives, traps, ammo supplies, separate ammo drops, Demon Bells, pools, blessings, stackables, gambits and other scripted mechanics. Verify the map includes each feature before counting it as missing. Torval's online gambit getters are currently bypassed.
-- [ ] Outside local scope — Online synchronization, lobby negotiation, DZO reporting and server leaderboards.
+- [ ] Observed â€” Campaign health and XP, bolt counter, elapsed time, round and enemy count. Check token count and icon, intermission countdown and skip prompt.
+- [ ] Wired â€” Owned passive and automatic items, stack counts, lower reward popup queue and pickup prompts. Check that zero-count items stay hidden.
+- [ ] Partial â€” Enemy and station blips. Check color and size for enemies, Big Al, Prestige, health, vendor, shop, upgrades, Mystery Box and drops. A radar marker does not implement interaction.
+- [ ] Missing â€” Full difficulty, pause, vote, revive, round announcement, Double Bolts and Double XP displays.
+- [ ] Map check â€” Gates, power, objectives, traps, ammo supplies, separate ammo drops, Demon Bells, pools, blessings, stackables, gambits and other scripted mechanics. Verify the map includes each feature before counting it as missing. Torval's online gambit getters are currently bypassed.
+- [ ] Outside local scope â€” Online synchronization, lobby negotiation, DZO reporting and server leaderboards.
 
 ## Source guide
 
-- Local module — main.c for script binding, game.c for wave and reward logic, rules.c for settings, hud.c for UI, store.c and vendor.c for purchases.
-- Horizon patch — survival/main.c, survival/mob.c, survival/include/interop.h, survival/stats.c and patch/gamerules.c.
-- Forge map templates — codegen/rc4/survival/interop.c, items/, mobys/ and survival.c. Verify compiled callbacks for each map revision.
+- Local module â€” interop.c for script binding, main.c for wave and reward logic, rules.c for settings, hud.c for UI, store.c and vendor.c for purchases.
+- Horizon patch â€” survival/main.c, survival/mob.c, survival/include/interop.h, survival/stats.c and patch/gamerules.c.
+- Forge map templates â€” codegen/rc4/survival/interop.c, items/, mobys/ and survival.c. Verify compiled callbacks for each map revision.
 
 ## Mountain Pass v51
 

@@ -1,4 +1,4 @@
-#include "game.h"
+#include "include/game.h"
 #include <libdl/collision.h>
 #include <libdl/game.h>
 #include <libdl/math3d.h>

@@ -1,7 +1,7 @@
 # Survival
 
-NTSC-U Local Play feasibility test. The module is disabled by default. It has no
-Mod Menu, Forge, or expanded RAM requirement. See CHECKLIST.md for verified map versions.
+Offline Survival for NTSC-U Local Play. The module is disabled by default. It has no
+Mod Menu, Forge, or expanded RAM requirement.
 See [the cross-map checklist](CHECKLIST.md) and [item inventory](MAP_ITEMS.csv).
 
 ## Native event test
@@ -42,18 +42,18 @@ host0:dl. USB driver startup and hardware compatibility are still pending.
 
 ## Forge registration
 
-Set probeMaps=1, probeEnemy=1, probeTorval=1 and testWaves=1 for all supported
-maps. The largest supported WAD is Kavu Island at 17,403,904 bytes (0x01099000).
+Set `probeMaps=1` to enable verified maps. The legacy switches `probeEnemy`,
+`probeTorval` and `testWaves` default to 1 for normal gameplay. The largest supported WAD is Kavu Island at 17,403,904 bytes (0x01099000).
 Use the matching NTSC-U .version, .code, .wad, .sound and .map files together.
 
-The scripts list in main.c identifies trusted builds by version, base, size,
+The scripts list in interop.c identifies trusted builds by version, base, size,
 entry instruction and CRC32. CRC32 detects mismatches and does not authenticate
 the publisher. Use only trusted files. An unknown revision needs review and
 a new identity entry before it can run.
 
 Forge registers its enemy, special round and item tables at runtime. The
 module checks the table spans and special round indices, reads the callbacks,
-and finds the probe zombie and Vox item by their definitions. The script's
+and locates the Vox item by name. The script's
 own complexity and special wave schedule apply. Spawn areas may have holes
 or repeated references. Only valid cuboid indices are considered.
 
@@ -92,24 +92,14 @@ teleporter and blessings. Verify the complete boss sequence in gameplay.
 
 ## Torval Ruins v35
 
-Enable probeMaps=1 and probeTorval=1 for the NTSC-U Local Play script
-test. Add probeEnemy=1 to spawn a single pursuing zombie after 180 gameplay
-updates. Use the matching Map Loader and Survival modules (service v3).
-
-This test runs trusted map code. The 157,608-byte .code image must match
-CRC32 0xa1d406a9. The check identifies a build, not its authenticity.
-The script loads at Horizon's normal 0x01b80000 address after map load.
-The two gambit getters return no challenge because the online patch
-configuration is absent. The script wrote complexity 5000 and its class
-initializer ran for the zombie at spawn index 5 in PCSX2. This is a
-minimal state buffer, not the full Survival mode. The test uses Torval targeting, pathing, movement and melee callbacks.
-Local collision damage removes the zombie at zero HP. Rewards, player upgrades,
-map transitions and physical PS2 operation remain unverified.
+Torval uses base 50 and a 157,608-byte script (CRC32 0xa1d406a9).
+For a single pursuing zombie instead of waves, set `testWaves=0`.
+The probe runs after 180 gameplay updates. Set it back to 1 for normal play.
 
 ## Shared mode and map code
 
-- `combat.c` applies local hits through map callbacks. Torval adds 1% critical chance per point and triples critical damage. `bubble.c` displays critical hits in red and ordinary hits in yellow.
-- `game.c` handles rounds, player timers and rewards. Like Horizon,
+- `mob.c` applies local hits through map callbacks. Torval adds 1% critical chance per point and triples critical damage. `bubble.c` displays critical hits in red and ordinary hits in yellow.
+- `main.c` handles rounds, player timers and rewards. Like Horizon,
   it resets base speed and maximum health before calling the map each tick.
 - `hud.c` handles the HUD, interaction colors and common radar markers.
 - `rules.c` applies Horizon's release Survival settings to Local Play setup
@@ -121,16 +111,16 @@ map transitions and physical PS2 operation remain unverified.
   The native lower popup shows each reward for 60 ticks, e.g. "Got Speed Mod!"
   Press Circle near the green vendor with a weapon equipped. Hold to repeat.
 - `store.c` draws the map's shop and handles the optional override.
-- `game.h` describes the shared state and map callbacks. The state offsets
+- `config.c` loads settings. `debug.c` holds the retail pack test and the single-zombie test.
+- `include/game.h` describes the shared state and map callbacks. The state offsets
   use the Forge layout. Check the ABI before enabling other revisions.
-- `main.c` validates the map, binds its callbacks and runs the per-class mob adapter.
+- `interop.c` validates the map and binds its callbacks.
   Torval supplies upgrade effects, item data, purchases and relocation.
   Mountain Pass uses the same path. Its bank logic lives in maps/mpass.c.
 
 ## Torval debug session
 
-Use these settings in dl/config/survival.ntscu.ini. All switches default
-to off. Reload the module after changing the file.
+Use these settings in dl/config/survival.ntscu.ini. Debug cheats default to off. Reload the module after changing the file.
 
 ```ini
 [settings]
@@ -138,13 +128,13 @@ probeMaps=1
 probeTorval=1
 probeEnemy=1
 testWaves=1
-shopAlwaysOpen=1
-prestigeAlwaysOpen=1
-debugBrightness=12
-infiniteHealth=1
-infiniteAmmo=1
-infiniteBolts=1
-infiniteDreadTokens=1
+shopAlwaysOpen=0
+prestigeAlwaysOpen=0
+debugBrightness=0
+infiniteHealth=0
+infiniteAmmo=0
+infiniteBolts=0
+infiniteDreadTokens=0
 ```
 
 With shopAlwaysOpen=1, the Torval shop stays available during waves.
@@ -217,11 +207,11 @@ and tracks kill and round rewards per local player.
 
 | Horizon source | Offline code |
 | --- | --- |
-| main.c, resetRoundState, spawnCanSpawnMob, spawnGetRandomMobParams, spawnRandomMob, populateSpawnArgsFromConfig | game.c, same names. Torval uses default, near and semi-near cuboids. Spawn config stays local. |
-| mob.c, mobUpdate and mob creation | main.c, updateTorvalMob and spawnMob. Call class behavior directly. game.c owns the active list and respawns. |
-| main.c, setRoundStart, onSetRoundStart, onSetRoundComplete, getRoundBonus | game.c, same names. D-pad Up replaces voting. Torval supplies regular waves. |
-| mob.c, kill payouts and main.c, playerRewardXp | game.c, creditKill and playerRewardXp. main.c resolves the killer and calls the map drop selector once. |
-| interop.c, getBoltMultiplier and getXpMultiplier | game.c uses the map callbacks registered in main.c, with Horizon's 1x fallback. |
+| main.c, resetRoundState, spawnCanSpawnMob, spawnGetRandomMobParams, spawnRandomMob, populateSpawnArgsFromConfig | main.c, same names. Torval uses default, near and semi-near cuboids. Spawn config stays local. |
+| mob.c, mobUpdate and mob creation | mob.c, updateWaveMob and spawnWaveMob. Call class behavior directly. main.c owns the active list and respawns. |
+| main.c, setRoundStart, onSetRoundStart, onSetRoundComplete, getRoundBonus | main.c, same names. D-pad Up replaces voting. Torval supplies regular waves. |
+| mob.c, kill payouts and main.c, playerRewardXp | main.c, creditKill and playerRewardXp. mob.c resolves the killer and calls the map drop selector once. |
+| interop.c, getBoltMultiplier and getXpMultiplier | main.c uses the map callbacks registered in interop.c, with Horizon's 1x fallback. |
 | main.c, mapUpgradePlayerWeaponHandler, onPlayerUpgradeWeapon, onPlayerPrestigeWeapon, customBangelizeWeapons | vendor.c uses the same names. Both events share one gadget reset. The station handles prestige payment after success. |
 
 Each installed XP mod adds 10 XP and each Jackpot mod adds 50 bolts per

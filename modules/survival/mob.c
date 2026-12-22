@@ -1,4 +1,8 @@
-#include "game.h"
+#include "include/game.h"
+#include "include/utils.h"
+#include <libdl/graphics.h>
+#include <libdl/team.h>
+#include <libdl/random.h>
 #include <libdl/game.h>
 #include <libdl/guber.h>
 #include <libdl/math.h>
@@ -108,7 +112,7 @@ void reviveKnockback(Player* helper, VECTOR position)
 		return;
 	for (int i = 0; i < MAX_MOBS_ALIVE; ++i) {
 		Moby* mob = state.allMobsSorted[i];
-		if (!mob || mobyIsDestroyed(mob) || mob->PUpdate != map.updateMob)
+		if (!mob || mobyIsDestroyed(mob) || mob->PUpdate != updateWaveMob)
 			continue;
 		survivalMob_t* vars = mob->PVar;
 		if (!vars || vars->health <= 0 || mobFlags(vars)->destroy)
@@ -257,4 +261,220 @@ void installCombatHooks(void)
 		EE_WORD(0x003ffde8) = 0x1000000d;
 		EE_WORD(0x003ffd98) = 0x120000dd;
 	}
+}
+
+void updateMobDrawOrder(void)
+{
+	int budget = 7500 - state.baseComplexity - 500 * state.activePlayerCount;
+	if (budget < 1000)
+		budget = 1000;
+	for (int i = 0; i < state.totalAlive; ++i) {
+		Moby* mob = state.allMobsSorted[i];
+		survivalMob_t* vars = mob->PVar;
+		mobFlags(vars)->order = i;
+		int cost = map.defaultSpawnParams[vars->spawnIndex].renderCost;
+		if (state.activePlayerCount > 1)
+			cost *= 2;
+		budget -= vars->closestDist < 25 ? cost * 2 : cost;
+		mob->DrawDist = budget < 0 && i > 0 ? 0 : 128;
+	}
+}
+
+static void drawMobSprite(Moby* mob)
+{
+	if (!mob || mobyIsDestroyed(mob) || mob->PUpdate != updateWaveMob || !mob->PVar)
+		return;
+	survivalMob_t* vars = mob->PVar;
+	((void (*)(Moby*))vars->callbacks[2])(mob);
+}
+
+void destroyWaveMob(Moby* mob, int killerId, int weaponId)
+{
+	survivalMob_t* vars = mob->PVar;
+	if (!vars || mobFlags(vars)->destroyed)
+		return;
+	mobFlags(vars)->destroyed = 1;
+	removeWaveMob(mob);
+	((void (*)(Moby*, int, int))mobCallback(vars, 7))(mob, killerId, weaponId);
+	if (testWaves && vars->health <= 0 && (u32)killerId < GAME_MAX_PLAYERS) {
+		Player* killer = playerGetFromIndex(killerId);
+		if (killer && killer->IsLocal) {
+			creditKill(killer, weaponId, vars->config.bolts, vars->config.xp);
+			if (map.onMobKilled && !roundDisablesDrops())
+				map.onMobKilled(mob, killerId, weaponId);
+		}
+	}
+	mobyDestroy(mob);
+}
+
+/* Local Play uses the map's per-class behavior table without a DME owner. */
+void updateWaveMob(Moby* mob)
+{
+	survivalMob_t* vars = mob->PVar;
+	if (!vars || loader->context != DL_CONTEXT_LOCAL || !isInGame() ||
+	    EE_WORD(MAP_CODE + 0x18) != (u32)&state ||
+	    (u32)vars->spawnIndex >= (u32)map.defaultSpawnParamsCount)
+		return;
+	const mobSpawnParams_t* params = &map.defaultSpawnParams[vars->spawnIndex];
+	if (vars->callbacks != params->callbacks || mob->OClass != params->oclass)
+		return;
+	markRadar(mob, params->blipType, TEAM_RED);
+	if (vars->flashData.type)
+		mobyUpdateFlash(mob, 0);
+	if (vars->health > 0 && !mobFlags(vars)->destroy)
+		mobHandleDamage(mob, vars);
+	else
+		mob->CollDamage = -1;
+	if (!mob->DrawDist)
+		gfxRegisterDrawFunction((void**)0x0022251c, (gfxDrawFuncDef*)drawMobSprite, mob);
+	if (mobsFrozen() && vars->health > 0 && vars->config.attribute != 1)
+		return;
+	if (vars->checkDelay)
+		--vars->checkDelay;
+	if (vars->actionDelay)
+		--vars->actionDelay;
+	if (vars->actionCooldown)
+		--vars->actionCooldown;
+	if (vars->scoutCooldown)
+		--vars->scoutCooldown;
+	if (vars->flinchCooldown)
+		--vars->flinchCooldown;
+	if (vars->attackCooldown)
+		--vars->attackCooldown;
+	/* The map's pre-update handles hit immunity. Its frozen branch also
+	 * advances the path timers, so only tick those it left unchanged. */
+	u8 previous[4];
+	for (int i = 0; i < 4; ++i)
+		previous[i] = vars->pathTimers[i];
+	((void (*)(Moby*))mobCallback(vars, 0))(mob);
+	for (int i = 0; i < 4; ++i) {
+		if (previous[i] && previous[i] == vars->pathTimers[i])
+			--vars->pathTimers[i];
+	}
+	((void (*)(Moby*))mobCallback(vars, 16))(mob);
+	((void (*)(Moby*))mobCallback(vars, 3))(mob);
+	if (vars->health > 0 && vars->nextAction >= 0 && !vars->actionDelay) {
+		mobFlags(vars)->lastStateId = mobFlags(vars)->stateId++;
+		vars->lastAction = vars->action;
+		((void (*)(Moby*, int))mobCallback(vars, 15))(mob, vars->nextAction);
+		vars->nextAction = -1;
+	}
+	if (vars->health > 0 && !vars->checkDelay) {
+		int delay = 0;
+		int next = ((int (*)(Moby*, int*))mobCallback(vars, 14))(mob, &delay);
+		if (next >= 0 && next != vars->nextAction && next != vars->action) {
+			float factor = state.round <= 50 ? 1 : state.round >= 100 ? .25f : 1 - .015f * (state.round - 50);
+			vars->nextAction = next;
+			vars->actionDelay = delay * factor;
+		}
+		if (!vars->scoutCooldown) {
+			vars->target = ((Moby* (*)(Moby*))mobCallback(vars, 13))(mob);
+			mobFlags(vars)->noTargetCounter = vars->target ? 0 : mobFlags(vars)->noTargetCounter + 1;
+			vars->scoutCooldown = 60;
+		}
+		vars->checkDelay = 2;
+	}
+	if (vars->target && mobyIsDestroyed(vars->target))
+		vars->target = 0;
+	if (vars->target)
+		for (int i = 0; i < 3; ++i)
+			vars->targetPosition[i] = vars->target->Position[i];
+	((void (*)(Moby*))mobCallback(vars, 1))(mob);
+	if (vars->health <= 0) {
+		/* Let the class finish its death animation before paying out. */
+		if (mobFlags(vars)->destroy || ++vars->deathTicks >= 5 * SURVIVAL_TPS)
+			destroyWaveMob(mob, vars->killerId, damageWeapon(vars->lastHitByClass));
+		return;
+	}
+	if (mobFlags(vars)->destroy) {
+		destroyWaveMob(mob, -1, -1);
+		return;
+	}
+	vars->ungroundedTicks = vars->grounded ? 0 : vars->ungroundedTicks + 1;
+	if (testWaves && (mobFlags(vars)->respawn || mob->Position[2] < gameGetDeathHeight() ||
+	    vars->ungroundedTicks > 15 * SURVIVAL_TPS || vars->stuckCounter > 5 ||
+	    (mobFlags(vars)->noTargetCounter > 5 && !rand(state.totalAlive + 1)))) {
+		if (mobCallback(vars, 11) && !((int (*)(Moby*))mobCallback(vars, 11))(mob))
+			return;
+		Moby* replacement = respawnWaveMob(mob, vars->spawnIndex);
+		if (replacement) {
+			survivalMob_t* fresh = replacement->PVar;
+			fresh->config = vars->config;
+			fresh->health = vars->health;
+			fresh->targetVars->hitPoints = fresh->health;
+			destroyWaveMob(mob, -1, -1);
+		}
+	}
+}
+
+Moby* spawnWaveMob(const float* point, int idx)
+{
+	if (!point || (u32)idx >= (u32)map.defaultSpawnParamsCount)
+		return 0;
+	const mobSpawnParams_t* params = &map.defaultSpawnParams[idx];
+	int oclass = params->oclass;
+	if (!mobyClassIsLoaded(oclass))
+		return 0;
+	u32* table = params->callbacks;
+	if (!scriptSpan((u32)table, MOB_CALLBACK_BYTES))
+		return 0;
+	for (int i = 0; i <= 16; ++i) {
+		if (i == 11 || i == 12)
+			continue;
+		if (!scriptSpan(table[i], sizeof(u32)))
+			return 0;
+	}
+	int extra = ((int (*)(int))table[4])(idx);
+	if ((u32)extra > 0x400)
+		return 0;
+	Moby* mob = mobySpawn(oclass, sizeof(survivalMob_t) + extra);
+	if (!mob)
+		return 0;
+	survivalMob_t* vars = (survivalMob_t*)mob->PVar;
+	if (!vars) {
+		mobyDestroy(mob);
+		return 0;
+	}
+	clearBytes(vars, sizeof(*vars) + extra);
+	vars->spawnIndex = idx;
+	mob->PUpdate = 0;
+	mob->ModeBits |= 0x1030;
+	mob->Opacity = 0x80;
+	mob->UpdateDist = -1;
+	mob->DrawDist = 128;
+	for (int i = 0; i < 3; ++i)
+		mob->Position[i] = point[i];
+	mob->Position[2] += 1;
+	mobySetAnimCache(mob, (void*)0x0036f980, 0);
+	mob->ModeBits &= ~0x100;
+	{
+		vars->extra = vars + 1;
+		vars->callbacks = params->callbacks;
+		populateSpawnArgsFromConfig(&vars->config, &params->config);
+		vars->health = vars->config.health;
+		mob->Bangles = vars->config.bangles;
+		vars->targetVars = &vars->targetData;
+		vars->flashVars = &vars->flashData;
+		vars->reactVars = vars->reaction;
+		*(float*)&vars->reaction[0x0c] = 1;
+		*(float*)&vars->reaction[0x3c] = 1;
+		vars->killerId = -1;
+		vars->targetVars->hitPoints = vars->health;
+		vars->targetVars->team = 10;
+		vars->targetVars->targetHeight = 1;
+		mob->CollDamage = -1;
+		mob->CollActive = 0;
+		vars->pathNodes[0] = vars->pathNodes[1] = 0xff;
+		mobFlags(vars)->order = -1;
+		mobFlags(vars)->random = mobFlags(vars)->dynamicRandom = rand(256);
+		vars->nextAction = -1;
+		if (vars->config.attribute == 6 || (map.mountainPass && idx == 5))
+			state.bossMoby = mob;
+		for (int i = 0; i < 3; ++i)
+			vars->lastPosition[i] = vars->nextPosition[i] = mob->Position[i];
+		mob->PUpdate = updateWaveMob;
+		((void (*)(Moby*, VECTOR, float, int, char, void*))mobCallback(vars, 6))(mob, mob->Position, 0, -1, 0, 0);
+	}
+	mobyAnimTransition(mob, 1, 0, 0);
+	return mob;
 }

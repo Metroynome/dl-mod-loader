@@ -1,5 +1,5 @@
 /* Horizon survival/bubble.c, local HUD only. */
-#include "game.h"
+#include "include/game.h"
 #include <libdl/camera.h>
 #include <libdl/color.h>
 #include <libdl/graphics.h>

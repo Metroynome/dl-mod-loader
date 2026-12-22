@@ -1,3 +1,3 @@
 LIBRARY = libdl
 REGIONS = ntscu
-EE_OBJS = main.o game.o combat.o revive.o bubble.o hud.o store.o vendor.o rules.o maps/mpass.o
+EE_OBJS = main.o mob.o config.o interop.o debug.o revive.o bubble.o hud.o store.o vendor.o rules.o maps/mpass.o
