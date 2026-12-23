@@ -88,8 +88,8 @@ modules do not need a fixed address in their Makefiles.
 
 The loader and library-free modules build for NTSC-U, PAL, NTSC-J and NTSC-K.
 librac4 provides Mod Menu's campaign/co-op rendering for all four regions.
-Map Loader, Forge and multiplayer Mod Menu target **NTSC-U multiplayer**;
-other multiplayer regions still need porting.
+Mod Menu also includes native Local Play bindings for all four retail regions.
+Map Loader and Forge's multiplayer features still target NTSC-U.
 A successful regional build does not verify its runtime addresses.
 
 Open Mod Menu with L3 + R3 at the boot menu or in Local Play menus. During

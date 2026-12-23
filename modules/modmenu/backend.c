@@ -1,4 +1,4 @@
-/* Campaign rendering uses librac4 tables; NTSC-U multiplayer retains its native bindings. */
+/* Campaign rendering uses librac4 tables; multiplayer uses regional overlay bindings. */
 #include "module.h"
 #include "backend.h"
 #include <librac4/graphics.h>
@@ -7,7 +7,53 @@
 #include "campaign.h"
 
 #define WORD(address) (*(volatile u32*)(address))
-#define PAUSE_CALL (0x5605d4)
+
+#if DL_MODULE_REGION == 2
+#define MP_PAD_TABLE     (0x0021de60)
+#define MP_PAD_FALLBACK  (0x001ee680)
+#define MP_MENU_ID       (0x003434b8)
+#define MP_MENU_TEXT     (0x005bf230)
+#define MP_MENU_WIDTH    (0x005bee68)
+#define MP_MENU_BOX      (0x0069d3c0)
+#define MP_MENU_SOUND    (0x00670a70)
+#define MP_GAME_TEXT     (0x004da228)
+#define MP_GAME_WIDTH    (0x004d9f38)
+#define MP_GAME_BOX      (0x005c28f0)
+#define MP_GAME_SOUND    (0x00593a48)
+#define MP_PAUSE_CALL    (0x005644b4)
+#define MP_PAUSE_ADD     (0x00563fd8)
+#define MP_PAUSE_CLOSE   (0x00564d10)
+#elif DL_MODULE_REGION == 3 || DL_MODULE_REGION == 4
+#define MP_PAD_TABLE     (0x002385e0)
+#define MP_PAD_FALLBACK  (0x00208e40)
+#define MP_MENU_ID       (0x0035dcb8)
+#define MP_MENU_TEXT     (0x005d8bf0)
+#define MP_MENU_WIDTH    (0x005d8828)
+#define MP_MENU_BOX      (0x006b4fe8)
+#define MP_MENU_SOUND    (0x00688658)
+#define MP_GAME_TEXT     (0x004f3078)
+#define MP_GAME_WIDTH    (0x004f2d88)
+#define MP_GAME_BOX      (0x005d9a28)
+#define MP_GAME_SOUND    (0x005aab40)
+#define MP_PAUSE_CALL    (0x0057b65c)
+#define MP_PAUSE_ADD     (0x0057b180)
+#define MP_PAUSE_CLOSE   (0x0057beb8)
+#else
+#define MP_PAD_TABLE     (0x0021ddd8)
+#define MP_PAD_FALLBACK  (0x001ee600)
+#define MP_MENU_ID       (0x003434b8)
+#define MP_MENU_TEXT     (0x005be058)
+#define MP_MENU_WIDTH    (0x005bdc90)
+#define MP_MENU_BOX      (0x00699c08)
+#define MP_MENU_SOUND    (0x0066d468)
+#define MP_GAME_TEXT     (0x004d8420)
+#define MP_GAME_WIDTH    (0x004d8130)
+#define MP_GAME_BOX      (0x005be610)
+#define MP_GAME_SOUND    (0x0058f918)
+#define MP_PAUSE_CALL    (0x005605d4)
+#define MP_PAUSE_ADD     (0x005600f8)
+#define MP_PAUSE_CLOSE   (0x00560e30)
+#endif
 
 typedef void (*rawPadCallback_t)(void*, u8*, int, void*);
 
@@ -25,6 +71,7 @@ static u32 frameSubmit, frameOriginal[2];
 static u32 frameTrampoline[4] __attribute__((aligned(16)));
 static void (*updateMenu)(void);
 static int updating;
+static float campaignTextScale = 1.0f;
 
 static void flush(void)
 {
@@ -38,6 +85,11 @@ static void submitFrame(void)
 	 * sceGsSyncV can modify a chain which the VU is already processing. */
 	if (!updating && updateMenu) {
 		updating = 1;
+		/* Boot screens alternate between regular and double-size glyphs.
+		 * Measure once before layout without changing the game's font. */
+		campaignTextScale = 1.0f;
+		if (menuBackendLevel() < 0 && gfxGetFontWidth("MMMM", -1, 1.0f) > 80)
+			campaignTextScale = .5f;
 		updateMenu();
 		updating = 0;
 	}
@@ -110,14 +162,17 @@ static struct PAD* currentPad(int index)
 		return 0;
 	if (currentMode == DL_MODE_CAMPAIGN)
 		return padGetPad(index);
-	pad = ((struct PAD**)0x21ddd8)[index];
-	return pad || index ? pad : (struct PAD*)0x1ee600;
+	pad = ((struct PAD**)MP_PAD_TABLE)[index];
+	return pad || index ? pad : (struct PAD*)MP_PAD_FALLBACK;
 }
 
 static int multiplayerGameCode(void)
 {
-	/* Same loaded-scene choice as libdl's hasGameCodeSeg(). */
+#if DL_MODULE_REGION == 1
 	return WORD(0x21e1ec) || (WORD(0x220268) == 1 && Level != 0);
+#else
+	return Level > 0 && Level != 39;
+#endif
 }
 
 int menuBackendReady(u32 mode)
@@ -135,8 +190,15 @@ int menuBackendReady(u32 mode)
 		ready = text && width && box && WORD(text) == 0x27bdff20 &&
 		        WORD(width) == 0x27bdff80 && WORD(box) == 0x27bdff90;
 	} else {
-		ready = DL_MODULE_REGION == 1 && WORD(0x22026c) == 1 &&
-		        (Level == 0 || multiplayerGameCode());
+		int game = multiplayerGameCode();
+		text = game ? MP_GAME_TEXT : MP_MENU_TEXT;
+		width = game ? MP_GAME_WIDTH : MP_MENU_WIDTH;
+		box = game ? MP_GAME_BOX : MP_MENU_BOX;
+		ready = WORD(text) == 0x27bdff20 && WORD(width) == 0x27bdff80 &&
+		        WORD(box) == 0x27bdff90 && WORD(game ? MP_GAME_SOUND : MP_MENU_SOUND) == 0x27bdffe0;
+#if DL_MODULE_REGION == 1
+		ready = ready && WORD(0x0022026c) == 1 && (Level == 0 || game);
+#endif
 	}
 	return ready;
 }
@@ -146,6 +208,20 @@ int menuBackendLevel(void)
 	if (currentMode == DL_MODE_CAMPAIGN && GetAddressImmediate(&vaPauseCall) == 0)
 		return -1; /* Includes Battledome's mission -1 boot-menu sentinel. */
 	return currentMode == DL_MODE_MULTIPLAYER && Level == 0 ? 39 : Level;
+}
+
+void menuBackendDrawHint(void)
+{
+	const char* hint = "Press L3 + R3 to open Mod Menu";
+	/* libdl's active menu and Local Play staging slot (0x19). */
+	u32 active = WORD(0x011c7108);
+	if (active && active == WORD(0x011c70c8)) {
+		/* Match Horizon's right-aligned staging prompt. */
+		((void (*)(u32, const char*, long, u64, u64, u64, float, float, float, float, float, float))MP_MENU_TEXT)
+			(0x80ffffff, hint, -1, 2, 1, 0x80000000, SCREEN_WIDTH - 20, 0, .7f, .7f, 1, 1);
+	} else if (WORD(MP_MENU_ID) == 0xff) {
+		menuBackendText(.5f - menuBackendWidth(hint) * .5f, .91f, 0x80ffffff, hint);
+	}
 }
 
 int menuBackendPopupReady(u32 mode)
@@ -304,7 +380,7 @@ void menuBackendBox(float x, float y, float width, float height, u32 color)
 		u32 data[11] __attribute__((aligned(16))) = {
 			8, 0, 0x5c97ac, 0, 0, 0xbe130000, color, color, color, color, 2
 		};
-		u32 draw = multiplayerGameCode() ? 0x5be610 : 0x699c08;
+		u32 draw = multiplayerGameCode() ? MP_GAME_BOX : MP_MENU_BOX;
 		((void (*)(const float*, const u32*))draw)(rect, data);
 	}
 }
@@ -312,9 +388,10 @@ void menuBackendBox(float x, float y, float width, float height, u32 color)
 void menuBackendText(float x, float y, u32 color, const char* text)
 {
 	if (currentMode == DL_MODE_CAMPAIGN) {
-		gfxScreenSpaceText(x * SCREEN_WIDTH, y * SCREEN_HEIGHT, 1, 1, color, text, -1, 0);
+		float scale = campaignTextScale;
+		gfxScreenSpaceText(x * SCREEN_WIDTH, y * SCREEN_HEIGHT, scale, scale, color, text, -1, 0);
 	} else {
-		u32 draw = multiplayerGameCode() ? 0x4d8420 : 0x5be058;
+		u32 draw = multiplayerGameCode() ? MP_GAME_TEXT : MP_MENU_TEXT;
 		((void (*)(u32, const char*, long, u64, u64, u64, float, float, float, float, float, float))draw)
 			(color, text, -1, 0, 1, 0x80000000, x * SCREEN_WIDTH, y * SCREEN_HEIGHT, 1, 1, 1, 1);
 	}
@@ -324,8 +401,8 @@ float menuBackendWidth(const char* text)
 {
 	u32 width;
 	if (currentMode == DL_MODE_CAMPAIGN)
-		return (float)gfxGetFontWidth(text, -1, 1) / SCREEN_WIDTH;
-	width = multiplayerGameCode() ? 0x4d8130 : 0x5bdc90;
+		return (float)gfxGetFontWidth(text, -1, campaignTextScale) / SCREEN_WIDTH;
+	width = multiplayerGameCode() ? MP_GAME_WIDTH : MP_MENU_WIDTH;
 	return (float)((int (*)(const char*, int, float))width)(text, -1, 1) / SCREEN_WIDTH;
 }
 
@@ -367,9 +444,9 @@ void menuBackendPause(u32 mode, void (*openMenu)(void))
 		add = GetAddressImmediate(&vaPauseButton);
 		close = GetAddressImmediate(&vaPauseClose);
 	} else {
-		call = WORD(0x21e1ec) ? PAUSE_CALL : 0;
-		add = 0x5600f8;
-		close = 0x560e30;
+		call = multiplayerGameCode() && ready ? MP_PAUSE_CALL : 0;
+		add = MP_PAUSE_ADD;
+		close = MP_PAUSE_CLOSE;
 	}
 	if (pauseCall && pauseCall != call)
 		restorePause();
@@ -415,8 +492,8 @@ void menuBackendAdjust(void)
 		call = WORD(address + 0x28);
 		if ((call >> 26) == 3)
 			((void (*)(int))((call & 0x03ffffff) << 2))(0x11);
-	} else if (DL_MODULE_REGION == 1) {
-		address = multiplayerGameCode() ? 0x58f918 : 0x66d468;
+	} else if (ready) {
+		address = multiplayerGameCode() ? MP_GAME_SOUND : MP_MENU_SOUND;
 		((void (*)(int, int, void*))address)(0x11, 0, 0);
 	}
 }
@@ -432,8 +509,8 @@ void menuBackendAdjust(void)
 void menuBackendNavigate(void)
 {
 	u32 address;
-	if (!ready || currentMode != DL_MODE_MULTIPLAYER || DL_MODULE_REGION != 1)
+	if (!ready || currentMode != DL_MODE_MULTIPLAYER)
 		return;
-	address = multiplayerGameCode() ? 0x58f918 : 0x66d468;
+	address = multiplayerGameCode() ? MP_GAME_SOUND : MP_MENU_SOUND;
 	((void (*)(int, int, void*))address)(0x10, 0, 0);
 }

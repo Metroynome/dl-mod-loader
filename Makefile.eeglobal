@@ -13,6 +13,7 @@ else
 .DEFAULT_GOAL := image
 WORK := build/$(REGION)
 EE_PREFIX ?= ee-
+HOST_CC ?= cc
 EE_CC := $(EE_PREFIX)gcc
 EE_NM := $(EE_PREFIX)nm
 EE_OBJCOPY := $(EE_PREFIX)objcopy
@@ -62,6 +63,11 @@ EE_LIBS := -L$(PS2SDK)/ee/lib -lkernel
 SOURCE_DIR := src
 OBJDIR := $(WORK)
 LINKFILE := src/loader.ld
+ifeq ($(CARD_BOOT),1)
+EE_OBJS += card.o card-boot.o
+EE_CFLAGS += -DDL_CARD_BOOT
+EE_LDFLAGS += -Wl,--defsym,CARD_BASE=0x000d0000
+endif
 
 REQUIREMENT_SYMBOLS := GetAddressImmediate gfxScreenSpaceBox gfxScreenSpaceText gfxGetFontWidth padGetPad vaDrawTextFunc vaGetTextWidthFunc vaDrawBoxFunc
 $(OBJDIR)/requirements-backend.o: modules/modmenu/backend.c $(wildcard modules/modmenu/*.h)
@@ -173,6 +179,26 @@ $(ELF): $(OBJECTS) $(LIB_ARCHIVE) $(LIB_LINK_ARCHIVE) $(LINKFILE) FORCE
 
 ifeq ($(MODULE),)
 BIN2CODE ?= bin2code
+ifeq ($(CARD_BOOT),1)
+.PHONY: card-image
+card-image: $(ELF) src/card-file.S tools/card-delta.c
+	$(EE_OBJCOPY) -O binary $(ELF) $(BIN)
+	$(EE_CC) $(subst 0x000d0000,0x000c8000,$(EE_LDFLAGS)) -o $(WORK)/opl.elf $(OBJECTS) $(LIB_LINK_ARCHIVE) $(EE_LIBS) -lgcc
+	$(EE_OBJCOPY) -O binary $(WORK)/opl.elf $(WORK)/opl.bin
+	$(HOST_CC) -std=c99 -Wall -Wextra tools/card-delta.c -o $(WORK)/card-delta
+	$(WORK)/card-delta $(BIN) $(WORK)/opl.bin $(WORK)/opl.delta
+	$(EE_CC) $(subst 0x000d0000,0x000a0000,$(EE_LDFLAGS)) -o $(WORK)/host.elf $(OBJECTS) $(LIB_LINK_ARCHIVE) $(EE_LIBS) -lgcc
+	$(EE_OBJCOPY) -O binary $(WORK)/host.elf $(WORK)/host.bin
+	$(WORK)/card-delta $(BIN) $(WORK)/host.bin $(WORK)/host.delta
+	$(EE_CC) $(subst 0x000d0000,0x07ff0000,$(EE_LDFLAGS)) -o $(WORK)/expanded.elf $(OBJECTS) $(LIB_LINK_ARCHIVE) $(EE_LIBS) -lgcc
+	$(EE_OBJCOPY) -O binary $(WORK)/expanded.elf $(WORK)/expanded.bin
+	$(WORK)/card-delta $(BIN) $(WORK)/expanded.bin $(WORK)/expanded.delta
+	$(EE_CC) $(filter -DDL_USB,$(EE_CFLAGS)) -c -G0 -mno-abicalls -fno-pic src/card-file.S -o $(WORK)/card-file.o
+	$(EE_PREFIX)ld -Ttext 0x01dff000 -e cardStart --just-symbols=$(ELF) $(WORK)/card-file.o -o $(WORK)/card-file.elf
+	$(EE_OBJCOPY) -O binary -j .text --pad-to=0x01e0f000 $(WORK)/card-file.elf $(WORK)/patch.tmp
+	@test "$$(wc -c < $(WORK)/patch.tmp)" -eq 65536
+	mv $(WORK)/patch.tmp $(WORK)/patch.bin
+endif
 image: $(ELF)
 	$(EE_OBJCOPY) -O binary $(ELF) $(BIN)
 	$(BIN2CODE) $(BIN) 000A0000 $(WORK)/publish/loader.pnach pnach
@@ -183,7 +209,6 @@ image: $(ELF)
 	  sed -e "s/@CAMPAIGN@/$$campaign/g" -e "s/@MULTIPLAYER@/$$multiplayer/g" src/template/footer.$(REGION).pnach >> $(WORK)/publish/loader.pnach
 else
 comma := ,
-HOST_CC ?= cc
 build/relocate: tools/relocate.c include/module.h include/types.h
 	@mkdir -p build
 	$(HOST_CC) -std=c99 -Wall -Wextra $< -o $@

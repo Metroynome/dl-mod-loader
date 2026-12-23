@@ -1,5 +1,105 @@
 # Deadlocked address evidence
 
+## Retail memory-card experiment
+
+`make patch-file` builds `build/card/patch.bin` for the four retail 1.00 regions
+and PCSX2 HostFS. Prototype builds are excluded. The image stores one
+loader plus byte differences for the HostFS, OPL and expanded links.
+After the low copy is installed, the expanded path reconstructs its image
+in the consumed card buffer. This does not allocate a second low image.
+
+| Region | ParsePatch pointer | Disc path | Multiplayer exit call |
+|---|---|---|---|
+| NTSC-U | `0x0021dd70` | `0x00171830` | `0x005c84c0` |
+| PAL | `0x0021ddf8` | `0x001718b0` | `0x005c9760` |
+| NTSC-J / NTSC-K | `0x00238578` | `0x001717b0` | `0x005e3138` |
+
+The retail ParsePatch load identifies the layout. The Asian layouts use
+the disc serial to select the regional module suffix. Use `modmenu campaign,local`
+for the main menu, campaign and Local Play. Outside NTSC-U, requirement
+prompts depend on the regional Mod Menu. The built-in fallback renderer uses NTSC-U graphics tables.
+These addresses were checked against retail dumps. Validate each region
+in-game before distribution.
+
+ Use the usual modules and configuration under `host0:dl`.
+The 32 MiB card build supports campaign and Local Play. The mod-loader PNACH takes
+priority when both are enabled at startup. The card bootstrap checks the
+version 1 discovery header at `0x000a0000` before selecting any destination.
+Card builds mark offset `0x10` with `0x43415244`. An existing PNACH leaves
+it zero and reapplies its Multiplayer hook each frame. No USB drivers are included. Test on a separate copy of a
+working Deadlocked memory card. Replace only `BASCUS-97465RATCHET/patch.bin`
+on the copy with PCSX2 closed. A partial save folder without the network
+and game saves failed to load the patch in testing.
+
+The retail card reader at `0x004691f0` accepts up to 65,536 bytes.
+`ParsePatch` at `0x00157888` selects the level mask and invokes
+`unpackbuff` at `0x00157738`. The input pointer at `0x0021dd70` points
+to `0x01dff000` on the tested build. The file keeps Patch Creator's
+level filter and uses an eight-byte entry record. The bootstrap at file
+offset `0x80` consumes the RAM copy once and checks the destination before
+copying. The first resident update clears the matching temporary image.
+
+The card build falls back to `0x000d0000`. For a 32 MiB HostFS build with
+no OPL signature, it uses the original `0x000a0000` base if all 192 KiB
+below the fallback are zero. The normal module pool starts at the next
+64-byte boundary after the loader.
+HostFS is a build setting, not a hardware identification check.
+The loader checks the magic words, game ID
+and module storage bounds in [OPL's EE configuration](https://github.com/ps2homebrew/Open-PS2-Loader/blob/master/ee_core/include/coreconfig.h).
+When OPL storage ends at or below `0x000c8000` and the next 32 KiB through
+`0x000cffff` are clear, the loader starts at `0x000c8000`. This moves the
+module pool down by 32 KiB. Otherwise the default applies.
+If recognized OPL storage extends above `0x000d0000`, startup stops.
+Occupied destinations are rejected. The OPL checks were tested with simulated
+OPL layouts in PCSX2. Physical hardware remains unverified.
+The optional exception handler is disabled.
+
+On compatible 128 MiB PCSX2, the temporary low image checks BIOS support,
+then installs a separately linked loader at `0x07ff0000` and clears its
+low copy. The module pool runs from `0x02000000` through `0x07feffff`.
+Returning to boot replaces the game hook but preserves the expanded images.
+The next card load checks the resident code, state and pool bounds before
+reattaching the hook. The loader refreshes module lifecycle callbacks without
+rereading the list or repeating module initialization. Restart emulation
+to change the module list. Expanded mode honors campaign, Local Play and
+Online Play contexts in `modules.txt`.
+
+The regional Multiplayer menu call
+leads to the retail shutdown wrapper. Campaign quit bypasses that menu
+call, so campaign also hooks the wrapper's final jump at `0x0012da18`.
+Only the regional disc filename goes through the loader. Other paths
+use the original LoadExecPS2. The loader uses SifLoadElf
+and ExecPS2 to run the original disc ELF. The US and PAL decompressor exit
+at `0x00800134` reconnects the campaign wrapper at `0x001399e0` after
+checking the original instructions. Direct-entry retail ELFs use the same
+check immediately after SifLoadElf. No persistent kernel interrupt hook
+or emulator cheat is installed. The initial cold boot still requires a
+visit to Multiplayer. Enable `modmenu campaign,local` for L3 + R3 on return.
+
+On 32 MiB the game clears low memory after unpacking and before its first
+campaign sync. Once decompression finishes, the loader borrows the spent
+unpacker workspace at `0x00808000` for a one-shot restore routine and
+`0x00810000` for a snapshot through the last module. The first sync checks
+that the destination words are zero or unchanged before restoring the
+snapshot and switching to the campaign entry. A conflict leaves the retail
+sync in place. The game can reuse the workspace for video afterward.
+Reentering Multiplayer checks the resident table and campaign entry before
+reattaching. Online teardown also restores the campaign and menu-exit hooks.
+
+In low memory, the profile screen (0x10e), online main menu (0x12c) or a live connection
+at `0x001af91c` on NTSC-U initiates teardown. The wrapper runs deactivation in reverse
+order, clears allocated module images and restores the native entry.
+Retail memset at `0x0011a518` clears the loader and returns directly to
+`0x00138d7c` with the original frame. Restart to use the loader again.
+Modules must release their own hooks and finish outstanding I/O before
+deactivation returns. This mechanism cannot unload arbitrary resident IOP
+drivers or undo unregistered changes made by third-party modules.
+
+Verified with a RAM-fed patch and simulated profile menu in isolated PCSX2.
+Physical card loading, OPL and a real Horizon handoff remain unverified.
+
+## Standard PNACH build
+
 The four retail `rac4.boot.<region>.v100.retail.core.0001.bin` files share the
 resident SDK at base `0x0011a180`. Ghidra's `DL_Retail_BootELF_974.65.elf`
 identifies sceOpen, sceClose, sceRead, FlushCache, and sceGsSyncV by name.
@@ -49,7 +149,12 @@ The available libdl is NTSC-U only. Loader/library-free builds cover all four
 regions; builds and matching core signatures do not establish complete runtime
 support. NTSC-U Local Play tests cover menu/input, map scanning, custom/retail
 starts and hops, reloads, mode presets, HUD, minimaps and loading backgrounds.
-Other multiplayer regions still need porting.
+Mod Menu uses direct regional bindings independently of libdl. The four
+frontend drawing and sound functions match the retail multiplayer menu
+overlays. The gameplay functions and pause call match all 22 multiplayer
+and split-screen overlays per region. The PAL multiplayer menu ID lives
+at `0x003434b8`, as observed on Gladiator. The campaign UI address
+`0x00343538` holds a pointer on that screen.
 
 ## Campaign Mod Menu
 

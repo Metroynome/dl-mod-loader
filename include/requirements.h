@@ -7,5 +7,8 @@ void moduleRequirementsReset(int extraRam);
 u32 moduleRequirementsMissing(u32 required);
 void moduleRequirementsNotice(const char* name, u32 required);
 void moduleRequirementsTick(void);
+#ifdef DL_CARD_BOOT
+void moduleRequirementsShutdown(void);
+#endif
 
 #endif
