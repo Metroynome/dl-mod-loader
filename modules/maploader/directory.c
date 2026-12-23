@@ -1,5 +1,6 @@
 /* Verified NTSC-U multiplayer SDK entry points for the directory RPC helper. */
 #include "dlstorage.h"
+#include "loaderinfo.h"
 #include "maploader.h"
 #include <sifrpc.h>
 #include <sifcmd.h>
@@ -129,6 +130,10 @@ int mapDirectoryReady(void)
 
 int mapDirectoryRequest(int command)
 {
+	if (command == MAP_DIRECTORY_OPEN) {
+		const loaderInfo_t* info = mapApi->findService(DL_LOADER_INFO_SERVICE, 1);
+		request[0] = info && info->root[0] == 'm' ? MAP_SOURCE_USB : MAP_SOURCE_DEFAULT;
+	}
 	if (callRpc(&client, command, SIF_RPC_M_NOWAIT, request, sizeof(request), &reply, sizeof(reply), 0, 0) < 0)
 		return 0;
 	return 1;

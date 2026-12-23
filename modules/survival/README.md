@@ -24,21 +24,11 @@ In PCSX2 with ExtraMemory off, the local host had no DME connection and the
 pack received its position after 15 updates. This demonstrates native spawn
 dispatch. See the checklist for later enemy and split-screen tests.
 
-## PS2 constraints
+## Offline installation
 
-The tested loader exposed 0x000a5700 through 0x000fffff. Map Loader took
-32,768 bytes, Survival took 56,704 bytes and the optional Forge test module
-used 20,864 bytes. This left 260,608 bytes of resident space.
-Recheck after any loader changes, including USB support.
+See the [Survival v1.0.0 installation guide](../../release-survival/README.md) for the PS2 and PCSX2 downloads and the matching Horizon Survival Pack.
 
-Horizon develop 3fc7dc7 uses usbhdfsd.irx and usbserv.irx with rpcUSB and
-mass: in patch/maploader.c. Offline boot needs those drivers available before
-the first USB read. Do not reuse Horizon's pointer slots at 0x000cfff8 and
-0x000cfffc inside the loader's module pool. PCSX2 currently uses host0:.
-
-Build with STORAGE=usb for an already mounted mass:/dl directory. This
-switches the loader, Map Loader and mapscan.irx together. The default is
-host0:dl. USB driver startup and hardware compatibility are still pending.
+The memory-card build can load the modules from USB or HostFS. PCSX2 can use the PNACH with HostFS. The offline pack includes Mod Menu for selecting maps, Map Loader with its directory helper and Survival. Standard 32 MB memory is sufficient.
 
 ## Forge registration
 

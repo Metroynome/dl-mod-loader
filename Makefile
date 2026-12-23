@@ -8,9 +8,8 @@ export LC_ALL := C
 
 .PHONY: patch-file
 patch-file:
-	@test "$(STORAGE)" != usb || { echo "Card bootstrap currently requires HostFS"; exit 1; }
 	# One retail image. NTSC-U supplies only the embedded fallback graphics library.
-	$(MAKE) --no-print-directory -f Makefile.eeglobal REGION=ntscu CARD_BOOT=1 WORK=build/card card-image
+	$(MAKE) --no-print-directory -f Makefile.eeglobal REGION=ntscu STORAGE=host CARD_BOOT=1 WORK=build/card card-image
 
 .PHONY: all modules module catalog release check-release new-module clean clean-release _region _assets
 all modules module: catalog

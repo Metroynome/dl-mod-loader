@@ -3,6 +3,7 @@
 #include "maploader.h"
 #include "survival.h"
 #include <libdl/game.h>
+#include <libdl/graphics.h>
 #include <libdl/gamesettings.h>
 #include <libdl/map.h>
 
@@ -196,13 +197,45 @@ void mapUpdateName(void)
 		    ? "Survival" : gameGetGameModeName(settings->GameRules));
 }
 
+/* USB reads yield to the native transition between chunks. Sound and
+ * level data use the same buffer, so finish bank setup before the WAD. */
+typedef enum usbPhase {
+	USB_IDLE, USB_SOUND, USB_WAD, USB_PROCESSING, USB_DONE, USB_FAILED
+} usbPhase_e;
+
+static usbPhase_e usbPhase;
+static int usbFd = -1, usbGame;
+static u8* usbDest;
+static u32 usbOffset, usbTotal, usbDone;
+
+static void drawUsbProgress(void)
+{
+	if (usbPhase == USB_FAILED) {
+		gfxScreenSpaceText(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, .8f, .8f, 0x80ffffff,
+		                   "USB map read failed. Check files and restart.", -1, TEXT_ALIGN_MIDDLECENTER);
+	} else if (usbPhase != USB_IDLE && usbTotal) {
+		gfxScreenSpaceBox(0, .985f, (float)usbDone / usbTotal, .03f, 0x80000080);
+	}
+}
+
+static int closeUsbPart(void)
+{
+	int fd = usbFd;
+	usbFd = -1;
+	return fd < 0 || mapApi->close(fd) >= 0;
+}
+
 int mapLoading(void)
 {
-	return busy;
+	return busy || (usbPhase != USB_IDLE && usbPhase != USB_DONE);
 }
 
 void mapClearLoad(void)
 {
+	usbPhase = USB_IDLE;
+	closeUsbPart();
+	usbDest = 0;
+	usbDone = usbTotal = 0;
 	overrideActive = hostLoaded = soundLoaded = 0;
 	soundBuffer = 0;
 }
@@ -258,22 +291,90 @@ static void hookedSound(int location, int offset, soundCallback_t callback, u64 
 	((void (*)(int, int, soundCallback_t, u64))0x1582a8)(location, offset, callback, data);
 }
 
+static void initMapSound(int gameOverlay)
+{
+	if (gameOverlay) {
+		((void (*)(void))0x58d5d0)();
+		((void (*)(void))0x51f7b8)();
+	} else {
+		((void (*)(void))0x66b170)();
+		((void (*)(void))0x5fec20)();
+	}
+}
+
+static int openUsbPart(mapRecord_t* map, usbPhase_e phase)
+{
+	usbOffset = 0;
+	usbFd = mapOpenPart(map, phase == USB_SOUND ? ".sound" : ".wad");
+	usbPhase = usbFd < 0 ? USB_FAILED : phase;
+	return usbFd >= 0;
+}
+
+static u32 pollUsbLoad(void)
+{
+	usbPhase_e phase = usbPhase;
+	if (phase != USB_SOUND && phase != USB_WAD)
+		return 1;
+	usbPhase = USB_PROCESSING;
+	mapRecord_t* map = selectedMap();
+	if (!map || usbFd < 0)
+		goto failed;
+	u32 size = phase == USB_SOUND ? map->sound : map->wad;
+	if (usbOffset >= size)
+		goto failed;
+	u32 chunk = size - usbOffset;
+	if (chunk > 0x10000)
+		chunk = 0x10000;
+	int n = mapApi->read(usbFd, usbDest + usbOffset, chunk);
+	if (n <= 0 || (u32)n > chunk)
+		goto failed;
+	usbOffset += n;
+	usbDone += n;
+	if (usbOffset < size) {
+		usbPhase = phase;
+		return 1;
+	}
+	u8 tail;
+	if (mapApi->read(usbFd, &tail, 1) != 0 || !closeUsbPart())
+		goto failed;
+	if (phase == USB_SOUND) {
+		soundBuffer = usbDest;
+		initMapSound(usbGame);
+		if (!soundLoaded)
+			goto failed;
+		openUsbPart(map, USB_WAD);
+		return 1;
+	}
+	hostLoaded = 1;
+	usbPhase = USB_DONE;
+	return 0;
+failed:
+	closeUsbPart();
+	usbPhase = USB_FAILED;
+	return 1;
+}
+
 static void hookedLoad(u64 a0, void* dest, u32 start, u32 count, u64 t0, u64 t1, u64 t2, int gameOverlay)
 {
 	mapRecord_t* map = selectedMap();
 	if (overrideActive && map) {
+		if (mapApi->context == DL_CONTEXT_LOCAL && mapDirectoryRoot()[0] == 'm' &&
+		    WORD(gameOverlay ? 0x004e9d38 : 0x005cf9b0) == JAL(hookedCheck)) {
+			if (usbPhase != USB_IDLE)
+				return;
+			usbPhase = USB_PROCESSING;
+			usbGame = gameOverlay;
+			usbDest = dest;
+			usbTotal = map->sound + map->wad;
+			openUsbPart(map, map->sound ? USB_SOUND : USB_WAD);
+			return;
+		}
 		busy = 1;
 		if (map->sound) {
 			if (!mapReadPart(map, ".sound", dest, map->sound))
 				goto failed;
 			soundBuffer = dest;
-			if (gameOverlay) {
-				((void (*)(void))0x58d5d0)();
-				((void (*)(void))0x51f7b8)();
-			} else {
-				((void (*)(void))0x66b170)();
-				((void (*)(void))0x5fec20)();
-			}
+			initMapSound(gameOverlay);
 		}
 		if (!mapReadPart(map, ".wad", dest, map->wad))
 			goto failed;
@@ -302,7 +403,9 @@ static void menuLoad(u64 a0, void* dest, u32 start, u32 count, u64 t0, u64 t1, u
 
 static u32 hookedCheck(void)
 {
-	return hostLoaded ? 0 : ((u32 (*)(void))0x163928)();
+	if (usbPhase != USB_IDLE && usbPhase != USB_DONE)
+		return pollUsbLoad();
+	return hostLoaded && usbPhase == USB_IDLE ? 0 : ((u32 (*)(void))0x163928)();
 }
 
 static void gameSoundInit(void)
@@ -484,9 +587,17 @@ void mapInstallHooks(void)
 	if (local) {
 		u32 draw = isInGame() ? 0x62e524 : 0x706c74;
 		u32 modeName = isInGame() ? 0x62d0ec : 0x70583c;
-		/* Restore the native loading-screen return and mode label. These
-		 * extra Horizon hooks have no standalone replacement. */
+		/* Horizon draws its progress strip at the native transition return. */
 		if (horizonCall(WORD(draw), 0x08000000, 0x4995e31e) && WORD(draw + 4) == 0x27bd0040) {
+			WORD(draw) = 0x03e00008;
+			changed = 1;
+		}
+		u32 jump = 0x08000000 | ((u32)drawUsbProgress >> 2);
+		if (selectedMap() && mapDirectoryRoot()[0] == 'm' && WORD(draw) == 0x03e00008 &&
+		    WORD(draw + 4) == 0x27bd0040) {
+			WORD(draw) = jump;
+			changed = 1;
+		} else if (!selectedMap() && WORD(draw) == jump) {
 			WORD(draw) = 0x03e00008;
 			changed = 1;
 		}
@@ -520,6 +631,11 @@ void mapDisableHooks(void)
 {
 	u32 i;
 	quickLoadEnd();
+	u32 jump = 0x08000000 | ((u32)drawUsbProgress >> 2);
+	if (WORD(0x00706c74) == jump)
+		WORD(0x00706c74) = 0x03e00008;
+	if (WORD(0x0062e524) == jump)
+		WORD(0x0062e524) = 0x03e00008;
 	if (WORD(0x004a8180) == JAL(hookedMapLoad))
 		WORD(0x004a8180) = JAL(0x004ea128);
 	for (i = 0; i < sizeof(hooks) / sizeof(hooks[0]); ++i) {

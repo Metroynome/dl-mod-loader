@@ -186,19 +186,17 @@ ifeq ($(MODULE),)
 BIN2CODE ?= bin2code
 ifeq ($(CARD_BOOT),1)
 .PHONY: card-image
-card-image: $(ELF) src/card-file.S tools/card-delta.c tools/card-check.c include/card-image.h
+card-image: $(ELF) src/card-file.S src/usbhdfsd.lz tools/card-delta.c tools/card-check.c include/card-image.h
 	$(EE_OBJCOPY) -O binary $(ELF) $(BIN)
 	$(EE_CC) $(subst 0x000d0000,0x000c8000,$(EE_LDFLAGS)) -o $(WORK)/opl.elf $(OBJECTS) $(LIB_LINK_ARCHIVE) $(EE_LIBS) -lgcc
 	$(EE_OBJCOPY) -O binary $(WORK)/opl.elf $(WORK)/opl.bin
 	$(HOST_CC) -std=c99 -Wall -Wextra tools/card-delta.c -o $(WORK)/card-delta
-	$(WORK)/card-delta $(BIN) $(WORK)/opl.bin $(WORK)/opl.delta
 	$(EE_CC) $(subst 0x000d0000,0x000a0000,$(EE_LDFLAGS)) -o $(WORK)/host.elf $(OBJECTS) $(LIB_LINK_ARCHIVE) $(EE_LIBS) -lgcc
 	$(EE_OBJCOPY) -O binary $(WORK)/host.elf $(WORK)/host.bin
-	$(WORK)/card-delta $(BIN) $(WORK)/host.bin $(WORK)/host.delta
 	$(EE_CC) $(subst 0x000d0000,0x07ff0000,$(EE_LDFLAGS)) -o $(WORK)/expanded.elf $(OBJECTS) $(LIB_LINK_ARCHIVE) $(EE_LIBS) -lgcc
 	$(EE_OBJCOPY) -O binary $(WORK)/expanded.elf $(WORK)/expanded.bin
-	$(WORK)/card-delta $(BIN) $(WORK)/expanded.bin $(WORK)/expanded.delta
-	$(EE_CC) $(filter -DDL_USB,$(EE_CFLAGS)) -c -G0 -mno-abicalls -fno-pic src/card-file.S -o $(WORK)/card-file.o
+	$(WORK)/card-delta $(BIN) $(WORK)/opl.bin $(WORK)/host.bin $(WORK)/expanded.bin $(WORK)/links.delta
+	$(EE_CC) -c -G0 -mno-abicalls -fno-pic src/card-file.S -o $(WORK)/card-file.o
 	$(EE_PREFIX)ld -Ttext 0x01dff000 -e cardStart --just-symbols=$(ELF) $(WORK)/card-file.o -o $(WORK)/card-file.elf
 	$(EE_OBJCOPY) -O binary -j .text --pad-to=0x01e0f000 $(WORK)/card-file.elf $(WORK)/patch.tmp
 	@test "$$(wc -c < $(WORK)/patch.tmp)" -eq 65536

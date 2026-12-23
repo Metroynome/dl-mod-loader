@@ -4,6 +4,11 @@
  * Memory: discovery at a0000; code, table and state follow. Modules start at
  * the aligned loader end, or at 02000000 when expanded EE RAM is available.
  */
+#ifdef DL_CARD_BOOT
+#include <sifrpc.h>
+#include <sifcmd.h>
+#include <kernel.h>
+#endif
 #include "dlstorage.h"
 #include "module.h"
 #include "config.h"
@@ -370,6 +375,135 @@ u32 __attribute__((section(".card"))) cardExpandedBase(const u8* image, u32 size
 	return CARD_EXPANDED_BASE;
 }
 
+/* Horizon misc/usbhdfsd.irx at c234feeeb13d7cbca18e1ecba067436751f41f60.
+ * src/usbhdfsd.lz contains the shared USB mass storage driver. See card-file.S. */
+#define CALL(a, t) ((t)(a))
+static int massDriverReady(void)
+{
+	/* The retail cores share code addresses, but their data references differ. */
+	return *(volatile u32*)0x0011ef60 == 0x27bdffd0 &&
+	       *(volatile u32*)0x0011efb0 == 0x27bdffd0 &&
+	       *(volatile u32*)0x0012c1b8 == 0x27bdffd0 &&
+	       *(volatile u32*)0x0012c240 == 0x3c030016 &&
+	       *(volatile u32*)0x00129ce0 == 0x3c19ffff &&
+	       *(volatile u32*)0x00126f60 == 0x24030077 &&
+	       *(volatile u32*)0x00126f40 == 0x24030076 &&
+	       *(volatile u32*)0x0012cbe0 == 0x27bdfff0 &&
+	       *(volatile u32*)0x0012c3a8 == 0x27bdfff0;
+}
+
+static void startMassDriver(void)
+{
+	const u8* src = (const u8*)0x01e09800;
+	const u8* end = src + 22420;
+	int size = 36740, result = -1, q, n;
+	SifDmaTransfer_t dma;
+	void* remote = 0;
+	void* raw = CALL(0x0011ef60, void* (*)(u32))(size + 79);
+	if (!raw)
+		return;
+	u8* aligned = (u8*)(((u32)raw + 63) & ~63);
+	int pos = 0;
+	memset(aligned, 0, (size + 15) & ~15);
+	while (src < end && pos < size) {
+		int flags = *src++;
+		for (int bit = 0; bit < 8 && pos < size; ++bit) {
+			if (src >= end)
+				goto done;
+			if (flags & (1 << bit)) {
+				if (end - src < 2)
+					goto done;
+				int word = src[0] | (src[1] << 8);
+				src += 2;
+				int distance = (word & 4095) + 1;
+				int length = (word >> 12) + 3;
+				if (distance > pos || length > size - pos)
+					goto done;
+				while (length--) {
+					aligned[pos] = aligned[pos - distance];
+					++pos;
+				}
+			} else {
+				aligned[pos++] = *src++;
+			}
+		}
+	}
+	if (pos != size || src != end || *(u32*)aligned != 0x464c457f)
+		goto done;
+	CALL(0x0012c1b8, int (*)(void))();
+	remote = CALL(0x0012c240, void* (*)(int))((size + 15) & ~15);
+	if (!remote)
+		goto done;
+	dma.src = aligned;
+	dma.dest = remote;
+	dma.size = (size + 15) & ~15;
+	dma.attr = 0;
+	CALL(0x00129ce0, void (*)(void*, int))(aligned, dma.size);
+	q = CALL(0x00126f60, int (*)(SifDmaTransfer_t*, int))(&dma, 1);
+	if (!q)
+		goto done;
+	/* The DMA must finish before either source or destination can be freed. */
+	for (n = 0; CALL(0x00126f40, int (*)(int))(q) >= 0; ++n) {
+		if (n == 1000000) {
+			raw = remote = 0;
+			goto done;
+		} /* Quarantine in-flight DMA buffers on failure. */
+	}
+	/* The 0x0012c2c0 wrapper discards the result pointer. This variant
+	 * forwards it to the shared implementation at 0x0012bd80. */
+	CALL(0x0012cbe0, int (*)(void*, int, const char*, int*))(remote, 0, 0, &result);
+done:
+	if (remote)
+		CALL(0x0012c3a8, int (*)(void*))(remote);
+	if (raw)
+		CALL(0x0011efb0, void (*)(void*))(raw);
+}
+
+#undef CALL
+
+/* Keep a single root for this session, including older device-specific
+ * modules. Requests outside dl/ (such as Patch Update) stay explicit. */
+static int cardUsb;
+
+static int cardOpen(const char* path, int flags, u16 mode)
+{
+	char local[256];
+	const char* from = cardUsb ? "host0:dl/" : "mass:/dl/";
+	const char* to = cardUsb ? "mass:/dl/" : "host0:dl/";
+	int i = 0;
+	while (from[i] && path[i] == from[i])
+		++i;
+	if (!from[i]) {
+		if (strlen(path) >= sizeof(local))
+			return -1;
+		strcpy(local, to);
+		strcpy(local + i, path + i);
+		path = local;
+	}
+	return ((int (*)(const char*, int, u16))0x0012b338)(path, flags, mode);
+}
+
+static int hasCardList(void)
+{
+	int fd = cardOpen("host0:dl/config/modules.txt", 1, 0);
+	if (fd < 0)
+		fd = cardOpen("host0:dl/modules.txt", 1, 0);
+	if (fd < 0)
+		return 0;
+	((int (*)(int))0x0012b5c8)(fd);
+	return 1;
+}
+
+static void selectCardStorage(void)
+{
+	if (!cardResume) {
+		cardUsb = 0;
+		cardUsb = !hasCardList();
+	}
+	if (cardUsb && !hasCardList() && massDriverReady())
+		startMassDriver();
+}
+
 /* Unknown screens also occur during Local Play transitions. Only leave on
  * a positive online signal, before Horizon downloads its own resident code. */
 int cardShouldUnload(void)
@@ -382,6 +516,11 @@ int cardShouldUnload(void)
 	if (cardPatchPointer() == (u32)patch &&
 	    patch[7] == 0 && patch[12] == (u32)sync && patch[16] == 0x0877fc20) {
 		cardResume = STATE->magic == LOADER_MAGIC;
+		if (platformReady(DL_MODE_MULTIPLAYER)) {
+			STATE->busy = 1;
+			selectCardStorage();
+			STATE->busy = 0;
+		}
 		memset((void*)patch, 0, 0x10000);
 	}
 	if (resetCard && (menu != 0xff || cardConnection()))
@@ -395,6 +534,7 @@ int cardShouldUnload(void)
 
 	STATE->busy = 1;
 	platformApi(&loaderApi, DL_MODE_MULTIPLAYER);
+	loaderApi.open = cardOpen;
 	loaderApi.context = resetCard ? DL_CONTEXT_LOCAL : DL_CONTEXT_ONLINE;
 	moduleRequirementsShutdown();
 	for (u32 i = STATE->count; i > 0; --i) {
@@ -771,6 +911,10 @@ static const loaderInfo_t* getLoaderInfo(void)
 	u32 next = nextModuleAddress(1);
 	info->table = MODULE_TABLE;
 	info->root = DL_ROOT;
+#ifdef DL_CARD_BOOT
+	if (cardUsb)
+		info->root = "mass:/dl";
+#endif
 	info->capacity = STATE->poolEnd - STATE->poolStart;
 	info->available = next < STATE->poolEnd ? STATE->poolEnd - next : 0;
 	info->contexts = DL_CONTEXT_ALL;
@@ -788,11 +932,19 @@ static int readModuleList(char* list, u32 capacity)
 {
 	u32 size = 0;
 	const char* path = DL_ROOT "/config/modules.txt";
+#ifdef DL_CARD_BOOT
+	if (cardUsb)
+		path = "mass:/dl/config/modules.txt";
+#endif
 	int fd = fileOpen(path, 1, 0);
 	int count = 0, valid = 1;
 	/* The config list wins; the root list is a fallback, never merged. */
 	if (fd < 0) {
 		path = DL_ROOT "/modules.txt";
+#ifdef DL_CARD_BOOT
+		if (cardUsb)
+			path = "mass:/dl/modules.txt";
+#endif
 		fd = fileOpen(path, 1, 0);
 	}
 	if (fd < 0) {
@@ -973,6 +1125,9 @@ void loaderTick(u32 layout)
 	STATE->busy = 1;
 	STATE->mode = mode;
 	platformApi(&loaderApi, mode);
+#ifdef DL_CARD_BOOT
+	loaderApi.open = cardOpen;
+#endif
 	loaderApi.size = sizeof(loaderApi);
 	loaderApi.context = platformContext(mode);
 #ifdef DL_CARD_BOOT

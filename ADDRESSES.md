@@ -3,7 +3,7 @@
 ## Retail memory-card experiment
 
 `make patch-file` builds `build/card/patch.bin` for the four retail 1.00 regions
-and PCSX2 HostFS. Prototype builds are excluded. The image stores one
+with HostFS and USB. Prototype builds are excluded. The image stores one
 loader plus byte differences for the HostFS, OPL and expanded links.
 After the low copy is installed, the expanded path reconstructs its image
 in the consumed card buffer. This does not allocate a second low image.
@@ -21,7 +21,7 @@ prompts depend on the regional Mod Menu. The built-in fallback renderer uses NTS
 These addresses were checked against retail dumps. Validate each region
 in-game before distribution.
 
- Use the usual modules and configuration under `host0:dl`.
+Use the usual modules and configuration under `host0:dl` or `mass:/dl`.
 The 32 MiB card build supports campaign and Local Play. The mod-loader PNACH takes
 priority when both are enabled at startup. The card bootstrap checks the
 version 1 discovery header at `0x000a0000` before selecting any destination.
@@ -224,3 +224,9 @@ Multiplayer route through the boot GUI. Player zero's boot GUI record is at
 The visible boot menu can use level 1 with mission -1 (`0x001711a8`), so level
 -1 alone is insufficient to identify it. Command 1 requires this active screen,
 checks the callback signature, and reports completion after native staging opens.
+
+## USB storage on retail memory-card builds
+
+All four retail core1 dumps share the heap, SIF DMA, cache writeback and IOP module loading entry points checked by `massDriverReady`. Differences in the SDK routines are regional data references. The game executes its own copy of each function. The loader probes HostFS first and skips driver installation when the USB module list is already readable.
+
+The card embeds the compressed Horizon `misc/usbhdfsd.irx` at offset `0xa800`. Run `python tools/test-card.py` after `make patch-file` to validate the three alternate links and the unpacked driver. These checks do not establish physical console compatibility.

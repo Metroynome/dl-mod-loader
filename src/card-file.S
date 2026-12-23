@@ -191,30 +191,36 @@ copy:
 	 * for the expanded link so we only store one full image. */
 	la $t2, image
 	addiu $t2, $t2, -1
-	la $t0, expandedDelta
-	la $t1, expandedDeltaEnd
 	b fixup
-	nop
+	li $t6, 2
 lowDelta:
-	/* Apply the matching linker differences relative to the selected base. */
 	la $t2, _loader_start
 	subu $t2, $t2, $t7
 	addiu $t2, $t2, -1
+	ori $t3, $zero, 0x8000
+	xor $t6, $t7, $t3
+	sltu $t6, $zero, $t6
+fixup:
+	/* Columns are OPL, 32 MB HostFS and expanded memory. */
 	la $t0, delta
 	la $t1, deltaEnd
-	ori $t3, $zero, 0x8000
-	beq $t7, $t3, fixup
-	nop
-	la $t0, hostDelta
-	la $t1, hostDeltaEnd
-fixup:
+	addu $t6, $t6, $t0
+	addiu $t0, $t0, 48
+applyByte:
 	lbu $t3, 0($t0)
-	lbu $t4, 1($t0)
-	addu $t2, $t2, $t3
-	addiu $t0, $t0, 2
-	sb $t4, 0($t2)
-	bne $t0, $t1, fixup
-	nop
+	addiu $t0, $t0, 1
+	srl $t4, $t3, 4
+	addu $t2, $t2, $t4
+	addiu $t2, $t2, 1
+	andi $t3, $t3, 15
+	sll $t4, $t3, 1
+	addu $t4, $t4, $t3
+	addu $t4, $t4, $t6
+	lbu $t3, 0($t4)
+	lbu $t4, 0($t2)
+	addu $t3, $t3, $t4
+	bne $t0, $t1, applyByte
+	sb $t3, 0($t2)
 	bnez $t7, install
 	nop
 tryExpanded:
@@ -264,12 +270,8 @@ image:
 	.incbin "build/card/mod-loader.bin"
 imageEnd:
 delta:
-	.incbin "build/card/opl.delta"
+	.incbin "build/card/links.delta"
 deltaEnd:
-hostDelta:
-	.incbin "build/card/host.delta"
-hostDeltaEnd:
-	.balign 16
-expandedDelta:
-	.incbin "build/card/expanded.delta"
-expandedDeltaEnd:
+	/* 0x01dff000 + 0xa800. Assembly fails if the loader grows into it. */
+	.org 0xa800
+	.incbin "src/usbhdfsd.lz"

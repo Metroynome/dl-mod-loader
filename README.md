@@ -7,13 +7,13 @@ DL Mod Loader lets you add mods to **Ratchet: Deadlocked** and **Ratchet: Gladia
 | Platform | Recommended method | What you need |
 | --- | --- | --- |
 | PCSX2 | Regional `.pnach` | A matching cheat file and the `dl` folder |
-| Physical PS2 | Memory card `patch.bin` (experimental) | A game save, wLaunchELF and a working HostFS connection |
+| Physical PS2 | Memory card `patch.bin` (experimental) | A game save, wLaunchELF and a FAT32 USB drive |
 
 **PCSX2 can use either method.** If both are enabled at startup, the Mod Loader PNACH takes priority. A physical PS2 cannot read PCSX2 cheat files directly.
 
-**PS2 storage limitation**
+**Storage selection**
 
-The current card loader reads mods from `host0:dl`. A USB drive can copy the patch to your memory card, but the loader cannot yet run mods directly from USB. If you only have a USB drive and memory card, wait for USB support before replacing your patch. Physical PS2 operation is unverified.
+The same `patch.bin` supports HostFS and USB for retail NTSC-U, PAL, NTSC-J and NTSC-K. It checks `host0:dl/config/modules.txt` first, then `host0:dl/modules.txt`. If neither exists, it uses `mass:/dl` on USB. Use the matching regional binaries. Survival and Map Loader are NTSC-U only. Keep the device available until you quit the game.
 
 ## PCSX2 setup
 
@@ -30,13 +30,13 @@ To try the memory-card method in PCSX2, keep HostFS enabled and turn off the Mod
 One `patch.bin` covers retail NTSC-U, PAL, NTSC-J and NTSC-K. The mods themselves still need to match your game region. If your download has no `patch.bin`, see [Build](#build).
 
 1. Start the game with a memory card in slot 1. Create a save, enter **Multiplayer** once, and wait for all saving to finish. Turn off the console.
-2. On your computer, put `patch.bin` at the top of a FAT32 USB drive. Put the `dl` folder in the root of your HostFS share and [choose your mods](#choose-your-mods).
+2. On your computer, put `patch.bin` at the top of a FAT32 USB drive. Put the `dl` folder at the top of the same drive and [choose your mods](#choose-your-mods).
 3. Plug the USB drive into your PS2. Start **wLaunchELF** and open **FileBrowser**. Follow the button legend on screen. Normally **Circle** opens a folder and **Triangle** goes back.
 4. Open `mc0:/` and find your game's save folder. US Deadlocked uses `BASCUS-97465RATCHET` and PAL Gladiator uses `BESCES-53285RATCHET`. Look for `patch.bin` alongside `net.bin` and the save files. If you cannot identify the folder, stop here.
 5. **Back up the original first.** Highlight the existing `patch.bin`, press **R1** and choose **Copy**. Go to `mass:/`, use **R1 ? New Dir** to create a folder named `backup`, open it and choose **R1 ? Paste**. Check that `mass:/backup/patch.bin` exists.
 6. Go back to `mass:/`. Highlight the **new** `patch.bin` at the top of the drive and choose **R1 ? Copy**.
 7. Return to `mc0:/` and open the same game save folder. Choose **R1 ? Paste** and confirm replacing **only** `patch.bin`. Leave the other files alone.
-8. Wait for the copy to finish. Start the game with HostFS available and select **Multiplayer** to load the patch. For Campaign or Co-op, return to the main menu. With Mod Menu enabled, press **L3 + R3** to open it.
+8. Wait for the copy to finish. Leave the USB drive connected or keep HostFS available. Start the game and select **Multiplayer** to load the patch. For Campaign or Co-op, return to the main menu. With Mod Menu enabled, press **L3 + R3** to open it.
 
 To uninstall, copy `mass:/backup/patch.bin` back to the same memory-card folder using steps 6 and 7. See the [LaunchELF backup guide](https://consolemods.org/wiki/PS2%3ACreating_Game_Save_Backups) for help with the file browser.
 
@@ -132,7 +132,7 @@ map pack's matching `.version`, `.wad`, `.world`, `.sound`, `.map` and `.bg`
 files together. Map Loader scans on the first Local Play staging visit and
 retains its catalog in memory. Square on Custom Maps refreshes it; Forge and
 PINE can refresh it too. No index files or external indexing scripts are needed.
-Maps requiring Horizon-specific custom code or game modes are unsupported.
+For offline Survival, use the [Survival installation guide](release-survival/README.md). Other Horizon-specific game modes require separate support.
 
 ## Build
 
@@ -148,7 +148,7 @@ The Dockerfile runs `docker-init.sh`, installs the build dependencies and
 
 ```sh
 make                          # loader and modules for their supported regions
-make patch-file               # universal retail memory-card patch (HostFS)
+make patch-file               # retail memory-card patch (HostFS and USB)
 make REGION=ntscu              # NTSC-U only
 make NAME=forge REGION=ntscu   # one module folder
 cd modules/forge

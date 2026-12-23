@@ -118,6 +118,8 @@ int mapForgeActive(void)
 
 int mapQuickLoadEnabled(void)
 {
+	if (mapDirectoryRoot()[0] == 'm')
+		return 0;
 	const forgeApi_t* forge = mapForgeApi();
 	return mapSelection >= 0 && mapSelection < mapCount && forge &&
 	       forge->quickLoadMaps && *forge->quickLoadMaps;

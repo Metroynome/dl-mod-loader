@@ -25,15 +25,14 @@ static union {
 static void* dispatch(int command, void* data, int size)
 {
 	int n;
-	(void)data;
-	(void)size;
+	int preferUsb = data && size >= (int)sizeof(int) && *(int*)data == MAP_SOURCE_USB;
 	memset(&reply, 0, sizeof(reply));
 	if (command == MAP_DIRECTORY_OPEN || command == MAP_DIRECTORY_CLOSE) {
 		if (directory >= 0)
 			dclose(directory);
 		directory = -1;
 		if (command == MAP_DIRECTORY_OPEN) {
-			directory = dopen("host0:dl", 0);
+			directory = preferUsb ? -1 : dopen("host0:dl", 0);
 			source = MAP_SOURCE_HOST;
 			if (directory < 0) {
 				directory = dopen("mass:/dl", 0);
