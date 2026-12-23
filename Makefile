@@ -34,6 +34,7 @@ _region:
 	  mkdir -p build/dist; cp "$$work/publish/loader.pnach" build/dist/mod-loader.$(REGION).pnach; \
 	fi; \
 	while IFS='|' read -r folder name lib mode supported objects; do \
+	  test -n '$(NAME)' || test "$$folder" != 'modules/mod-loader-settings' || continue; \
 	  test -z '$(NAME)' || test "$$folder" = 'modules/$(NAME)' || continue; \
 	  case " $$supported " in *" $(REGION) "*) ;; *) continue;; esac; \
 	  $(MAKE) --no-print-directory -f Makefile.eeglobal REGION=$(REGION) MODULE="$$folder" IMAGE="$$name" image; \

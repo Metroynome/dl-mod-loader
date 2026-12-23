@@ -1,79 +1,108 @@
 # DL Mod Loader
 
-A host-filesystem mod loader for Ratchet: Deadlocked / Gladiator. The loader
-supports campaign/co-op and multiplayer without changing the game's heap.
-Modules use librac4 for campaign or libdl for multiplayer; Mod Menu is optional.
+DL Mod Loader lets you add mods to **Ratchet: Deadlocked** and **Ratchet: Gladiator** without editing the game ISO. Choose which mods run in Campaign, Co-op, Local Play or Online Play.
 
-## Build
+## Choose an installation method
 
-From the repository root:
+| Platform | Recommended method | What you need |
+| --- | --- | --- |
+| PCSX2 | Regional `.pnach` | A matching cheat file and the `dl` folder |
+| Physical PS2 | Memory card `patch.bin` (experimental) | A game save, wLaunchELF and a working HostFS connection |
 
-```powershell
-docker build -t dl-mod-loader .
-docker run --rm -it -v "${PWD}:/workspace" dl-mod-loader sh
+**PCSX2 can use either method.** If both are enabled at startup, the Mod Loader PNACH takes priority. A physical PS2 cannot read PCSX2 cheat files directly.
+
+**PS2 storage limitation**
+
+The current card loader reads mods from `host0:dl`. A USB drive can copy the patch to your memory card, but the loader cannot yet run mods directly from USB. If you only have a USB drive and memory card, wait for USB support before replacing your patch. Physical PS2 operation is unverified.
+
+## PCSX2 setup
+
+1. Close the game. Download and extract the [release ZIP](https://github.com/Metroynome/dl-mod-loader/releases) for your region, or use the all-regions ZIP.
+2. Copy the matching `.pnach` into PCSX2's cheats folder. For example, US Deadlocked uses `SCUS-97465_9BFBCD42.pnach`. Enable cheats and **DL Mod Loader** for the game.
+3. Enable **Host Filesystem** in PCSX2. Copy the included `dl` folder into the HostFS root, normally the folder containing your ISO. If the ZIP has a `hostfs` folder, copy the `dl` folder inside it.
+4. [Choose your mods](#choose-your-mods), then start the game from a fresh boot. Avoid loading a save state.
+5. Press **L3 + R3** on the main menu or in Local Play. During gameplay, press **Start** and choose **MOD MENU**.
+
+To try the memory-card method in PCSX2, keep HostFS enabled and turn off the Mod Loader PNACH. With PCSX2 closed, back up your card and replace only `patch.bin` in the game's save folder on a **folder memory card**. For a card image, use a memory-card manager. Start the game and enter **Multiplayer** once before returning to the main menu.
+
+## PS2 memory-card setup
+
+One `patch.bin` covers retail NTSC-U, PAL, NTSC-J and NTSC-K. The mods themselves still need to match your game region. If your download has no `patch.bin`, see [Build](#build).
+
+1. Start the game with a memory card in slot 1. Create a save, enter **Multiplayer** once, and wait for all saving to finish. Turn off the console.
+2. On your computer, put `patch.bin` at the top of a FAT32 USB drive. Put the `dl` folder in the root of your HostFS share and [choose your mods](#choose-your-mods).
+3. Plug the USB drive into your PS2. Start **wLaunchELF** and open **FileBrowser**. Follow the button legend on screen. Normally **Circle** opens a folder and **Triangle** goes back.
+4. Open `mc0:/` and find your game's save folder. US Deadlocked uses `BASCUS-97465RATCHET` and PAL Gladiator uses `BESCES-53285RATCHET`. Look for `patch.bin` alongside `net.bin` and the save files. If you cannot identify the folder, stop here.
+5. **Back up the original first.** Highlight the existing `patch.bin`, press **R1** and choose **Copy**. Go to `mass:/`, use **R1 ? New Dir** to create a folder named `backup`, open it and choose **R1 ? Paste**. Check that `mass:/backup/patch.bin` exists.
+6. Go back to `mass:/`. Highlight the **new** `patch.bin` at the top of the drive and choose **R1 ? Copy**.
+7. Return to `mc0:/` and open the same game save folder. Choose **R1 ? Paste** and confirm replacing **only** `patch.bin`. Leave the other files alone.
+8. Wait for the copy to finish. Start the game with HostFS available and select **Multiplayer** to load the patch. For Campaign or Co-op, return to the main menu. With Mod Menu enabled, press **L3 + R3** to open it.
+
+To uninstall, copy `mass:/backup/patch.bin` back to the same memory-card folder using steps 6 and 7. See the [LaunchELF backup guide](https://consolemods.org/wiki/PS2%3ACreating_Game_Save_Backups) for help with the file browser.
+
+## Folder layout
+
+Example for a US game in PCSX2. Keep the `dl` folder directly under the HostFS root. Keep the regional suffixes on the files.
+
+```text
+D:/PS2/ISOs/
+??? Deadlocked.iso
+??? dl/
+    ??? config/
+    ?   ??? modules.txt
+    ??? mods/
+        ??? modmenu.ntscu.bin
+        ??? forge.ntscu.bin
+        ??? maploader.ntscu.bin
+        ??? utils/
+            ??? mapscan.irx
 ```
 
-The Dockerfile runs `docker-init.sh`, installs the build dependencies and
-`bin2code`, and clones pinned librac4/libdl sources. Inside the container:
+## Choose your mods
 
-```sh
-make                          # loader and modules for their supported regions
-make REGION=ntscu              # NTSC-U only
-make NAME=forge REGION=ntscu   # one module folder
-cd modules/forge
-make clean && make             # build that module independently
-```
-
-To use an existing PS2DEV container instead, mount this repository, enter its
-mounted directory, and run `sh docker-init.sh` before `make clean && make`.
-The initialization script prepares dependencies; it does not build unless you
-pass a command. Library sources are compiled in isolated copies under `build/`.
-
-Outputs:
-
-- `build/dist/mod-loader.<region>.pnach`: loader cheat.
-- `hostfs/dl/mods/<name>.<region>.bin`: module binaries.
-- `hostfs/dl/mods/utils/mapscan.irx`: custom-map directory helper.
-
-`make clean` removes generated builds and regional module binaries. It preserves
-source files, the module list, INI settings and the optional exception handler.
-No Python is required. The C relocation tool packages module binaries; the
-loader chooses their runtime addresses and performs relocation.
-
-## Install in PCSX2
-
-1. Extract a release ZIP and copy its regional PNACH into PCSX2's cheats folder.
-   Enable DL Mod Loader. NTSC-U Deadlocked uses `SCUS-97465_9BFBCD42.pnach`.
-   For source builds, use the contents of `build/dist/mod-loader.<region>.pnach`.
-2. Enable host filesystem access and copy `hostfs/dl/` into the emulator's host
-   root. With an ISO in `D:/PS2/ISOs`, that is normally `D:/PS2/ISOs/dl/`.
-3. Edit `dl/config/modules.txt`, then fully restart without a savestate.
-
-The list falls back to `dl/modules.txt` if `dl/config/modules.txt` is absent.
-Settings live in `dl/config/<mod>.<region>.ini`.
+Open **`dl/config/modules.txt`** in a text editor. Put one mod on each line, followed by a space and where you want it to run. Start with this example and remove lines for mods you don't have.
 
 ```text
 modmenu campaign,local
+forge campaign
 maploader local
-forge campaign,local
-bios-warning local
 hello disabled
 ```
 
-Contexts are `campaign`, `local`, `online`, or comma-separated combinations.
-`disabled` prevents loading. Legacy numeric modes remain accepted: 0 disabled,
-1 campaign, 2 multiplayer, 3 both. A module may further restrict its contexts.
-Default gameplay modules stay inactive online so Horizon can take over.
-Release defaults enable Forge on NTSC-U, with automatic Boot to Local Play OFF.
-PINE can enter staging on demand. Existing INI settings take precedence.
+| Setting | When the mod runs |
+| --- | --- |
+| `campaign` | Campaign and Co-op |
+| `local` | Local Play |
+| `online` | Online Play, if supported |
+| `campaign,local` | Campaign, Co-op and Local Play |
+| `disabled` | Never |
 
-Entries may omit `.bin` and the region: `forge` selects the current region;
-`forge.ntscu` selects that exact binary. Files stay directly in `dl/mods/`.
-Use whole-line `#` comments or trailing `//` comments. Duplicate entries load
-only once. The loader logs missing/invalid modules and skips them.
+If the ZIP already contains a line like `modmenu.pal campaign`, edit it to read `modmenu.pal campaign,local` to enable Local Play. Keep the suffix and edit the existing line instead of adding a duplicate.
 
-Restart after changing module binaries or the list. Module placement is dynamic;
-modules do not need a fixed address in their Makefiles.
+To turn a mod off, replace its setting with `disabled`. To turn it back on, restore the previous setting. Save the file after changing the list or replacing mods.
+
+### Updating the card from Mod Menu
+
+With the loader already installed, enable [Patch Update](modules/patchupdater/README.md) using `patchupdater local` after Mod Menu. On the first Multiplayer screen, open **Mod Menu → Patch Update** and choose **Install from USB** or **Install from HostFS**. Use memory card slot 1 and a new checksummed loader build.
+
+### Reloading mods
+
+At the main menu, Multiplayer menu or Local Play staging, open the Mod Menu tab and press **X** on **Reload Modules**. Without Mod Menu, press **L2 + R2 + L1 + R1 + D-pad Left + Circle** together. Wait for the gray bar to finish, then select your custom map again.
+
+Reloading reads the module list, binaries and settings again. Finish any ongoing map scan first. Restart the game for changes to the loader or IRX drivers, or if any initialized mod lacks reload support. The memory card version currently supports reloading on NTSC-U only. Keep storage connected while in use, especially if OPL runs the game from USB.
+
+- Use the short name, such as `modmenu`. The loader picks the matching regional file automatically.
+- On NTSC-U, use `forge campaign,local` to also enable Forge in Local Play. Each mod can only run in modes it supports.
+- The 32 MB memory-card loader unloads when going online. An `online` entry cannot override that behavior.
+- If `dl/config/modules.txt` is missing, the loader looks for `dl/modules.txt`. It never combines the two lists.
+- Keep your `dl/config/*.ini` files when updating. These store individual mod settings.
+
+<details>
+<summary>More configuration options</summary>
+
+Use `all` for every supported mode. Legacy values are `0` for disabled, `1` for campaign, `2` for multiplayer and `3` for both. Use `forge.ntscu` to restrict a line to one region. Use `#` for a whole comment line or `//` after a setting. Duplicate entries load once. The loader skips missing or invalid mods.
+
+</details>
 
 ## Modules
 
@@ -105,6 +134,44 @@ retains its catalog in memory. Square on Custom Maps refreshes it; Forge and
 PINE can refresh it too. No index files or external indexing scripts are needed.
 Maps requiring Horizon-specific custom code or game modes are unsupported.
 
+## Build
+
+From the repository root:
+
+```powershell
+docker build -t dl-mod-loader .
+docker run --rm -it -v "${PWD}:/workspace" dl-mod-loader sh
+```
+
+The Dockerfile runs `docker-init.sh`, installs the build dependencies and
+`bin2code`, and clones pinned librac4/libdl sources. Inside the container:
+
+```sh
+make                          # loader and modules for their supported regions
+make patch-file               # universal retail memory-card patch (HostFS)
+make REGION=ntscu              # NTSC-U only
+make NAME=forge REGION=ntscu   # one module folder
+cd modules/forge
+make clean && make             # build that module independently
+```
+
+To use an existing PS2DEV container instead, mount this repository, enter its
+mounted directory, and run `sh docker-init.sh` before `make clean && make`.
+The initialization script prepares dependencies; it does not build unless you
+pass a command. Library sources are compiled in isolated copies under `build/`.
+
+Outputs:
+
+- `build/card/patch.bin` from `make patch-file`: copy this file to the game save folder.
+- `build/dist/mod-loader.<region>.pnach`: loader cheat.
+- `hostfs/dl/mods/<name>.<region>.bin`: module binaries.
+- `hostfs/dl/mods/utils/mapscan.irx`: custom-map directory helper.
+
+`make clean` removes generated builds and regional module binaries. It preserves
+source files, the module list, INI settings and the optional exception handler.
+No Python is required. The C relocation tool packages module binaries; the
+loader chooses their runtime addresses and performs relocation.
+
 ## Create a module
 
 ```sh
@@ -131,10 +198,10 @@ headings. Item lists retain their viewport until selection crosses a visible edg
 
 ## Memory and debugging
 
-The loader stays at `0x000a0000`. Modules follow its aligned end up to
+The PNACH loader stays at `0x000a0000`. Modules follow its aligned end up to
 `0x00100000`, or use `0x02000000` onward when 128 MiB EE RAM and a compatible
 BIOS are detected. Discovery pointers and the loaded-module table stay in low
-memory. See [address evidence](ADDRESSES.md) and the PINE discovery instructions.
+memory for PNACH. The card loader can move into expanded RAM. See [address evidence](ADDRESSES.md) and the PINE discovery instructions.
 
 The optional exception handler loads from `dl/mods/debug/exceptionhandler.bin`
 at `0x00098000`, reserving `0x6000` bytes. Remove that file to disable it and
@@ -170,3 +237,7 @@ four independently selectable actions. Each `modMenuButton_t` contains a label,
 callback and context. Labels and definitions are copied. An empty item label
 centers the row; zero buttons hides it. The appended API function is at EE
 offset `0x58`; the API size is `0x5c`. Existing API fields keep their offsets.
+
+## Optional Mod Loader Settings
+
+Install [Mod Loader Settings](modules/mod-loader-settings/README.md) separately to check free module memory and edit `modules.txt` with **Select + Start** offline. Build it with `make module NAME=mod-loader-settings`. The standard release excludes this module.

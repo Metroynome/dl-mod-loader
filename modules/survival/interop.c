@@ -1,3 +1,4 @@
+#include "reload.h"
 #include "include/game.h"
 #include "include/utils.h"
 #include "survival.h"
@@ -7,7 +8,6 @@
 #include <libdl/net.h>
 
 const moduleApi_t* loader;
-static int mapsEnabled;
 
 #define MAP_RETURN (0x00598ba0)
 #define ITEM_STRIDE (0xc8)
@@ -52,9 +52,12 @@ static const survivalMapApi_t mapService = {acceptMap, loadScript, selectSurviva
 int moduleInit(const moduleApi_t* api)
 {
 	loader = api;
-	mapsEnabled = loadSurvivalConfig();
-	if (mapsEnabled)
-		loader->publishService(SURVIVAL_MAP_SERVICE, SURVIVAL_API_VERSION, &mapService);
+	/* Script hooks live in the level overlay. Reload is menu-only. */
+	const moduleReload_t* reload = moduleReloadFind(api);
+	if (reload)
+		reload->allow(0);
+	loadSurvivalConfig();
+	loader->publishService(SURVIVAL_MAP_SERVICE, SURVIVAL_API_VERSION, &mapService);
 	return 0;
 }
 
@@ -402,7 +405,7 @@ static void loadScript(int fd, u32 version, u32 base)
 
 void moduleUpdate(void)
 {
-	int activeMap = mapsEnabled && loader->context == DL_CONTEXT_LOCAL && isInGame() &&
+	int activeMap = loader->context == DL_CONTEXT_LOCAL && isInGame() &&
 	                EE_WORD(MAP_RETURN) == (0x08000000 | ((u32)scriptTick >> 2)) &&
 	                EE_WORD(MAP_CODE + 0x18) == (u32)&state;
 	/* The v51 WAD retains an obsolete embedded update. Never run it. */

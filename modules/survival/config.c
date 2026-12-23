@@ -6,12 +6,10 @@ int probeEnemy = 1, probeTorval = 1, testWaves = 1;
 int infiniteBolts, infiniteDreadTokens, infiniteHealth, infiniteAmmo;
 int shopAlwaysOpen, prestigeAlwaysOpen, debugBrightness;
 
-int loadSurvivalConfig(void)
+void loadSurvivalConfig(void)
 {
-	int mapsEnabled = 0;
 	moduleConfigField_t fields[] = {
 		{"probeSpawn", &probeEnabled, 0, 1},
-		{"probeMaps", &mapsEnabled, 0, 1},
 		{"probeEnemy", &probeEnemy, 0, 1},
 		{"probeTorval", &probeTorval, 0, 1},
 		{"testWaves", &testWaves, 0, 1},
@@ -24,5 +22,4 @@ int loadSurvivalConfig(void)
 		{"infiniteDreadTokens", &infiniteDreadTokens, 0, 1}
 	};
 	loader->loadConfig("survival", fields, sizeof(fields) / sizeof(fields[0]));
-	return mapsEnabled;
 }

@@ -4,7 +4,7 @@ Compared on 2026-12-22 with horizon-deadlocked-patch origin/develop 3fc7dc7, Hor
 
 **Observed** means the indicated behavior was seen in prior testing. **Wired** means the code path exists. **Partial** means only part of the mechanic is present. **Missing** means the offline mode has no equivalent handler. **Map check** means verify support and behavior in the individual map.
 
-For economy and death tests disable infiniteBolts, infiniteDreadTokens, infiniteHealth and infiniteAmmo. Set shopAlwaysOpen to 0 for normal shop timing. Leave probeMaps, probeTorval, probeEnemy and testWaves enabled for Torval. A debug refill can hide a failed purchase, health change or reward.
+For economy and death tests disable infiniteBolts, infiniteDreadTokens, infiniteHealth and infiniteAmmo. Set shopAlwaysOpen to 0 for normal shop timing. Leave probeTorval, probeEnemy and testWaves enabled for Torval. A debug refill can hide a failed purchase, health change or reward.
 
 ## Cross-map audit
 

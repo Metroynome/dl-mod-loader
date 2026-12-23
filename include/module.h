@@ -120,7 +120,7 @@ typedef struct moduleApi {
 	/* 0x1c */ void (*flushCache)(int operation);
 	/* Services are discovered by ID and exact API version, not linked address.
      * publishService is valid only inside a module callback. The loader owns
-     * the registry; pointers remain valid until emulation restarts. */
+     * the registry; pointers expire on module reload or restart. */
 	/* 0x20 */ int (*publishService)(u32 id, u32 version, const void* service);
 	/* 0x24 */ const void* (*findService)(u32 id, u32 version);
 

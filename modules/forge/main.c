@@ -1,3 +1,4 @@
+#include "reload.h"
 #include "module.h"
 #include "modules/forge/include/forge.h"
 #include "shared/travel.h"
@@ -9,6 +10,11 @@ void forgeMultiplayerUpdate(void);
 void forgeBridgeInit(void);
 void forgeBridgeDisable(void);
 void forgeBridgeTick(const mapHopApi_t* api);
+
+static int canReload(void)
+{
+	return forgeTravelState() != FORGE_LOADING;
+}
 
 /*
  * NAME : deactivate
@@ -44,6 +50,9 @@ int moduleInit(const moduleApi_t* api)
 	forgeBridgeInit();
 	api->restrictContexts(DL_CONTEXT_CAMPAIGN);
 	api->setLifecycle(0, deactivate);
+	const moduleReload_t* reload = moduleReloadFind(api);
+	if (reload)
+		reload->allow(canReload);
 	return 0;
 #endif
 }

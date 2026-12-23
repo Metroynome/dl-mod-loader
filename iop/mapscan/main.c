@@ -1,22 +1,29 @@
 /* Offline directory enumeration only. No USB drivers or network dependency. */
-#include "dlstorage.h"
 #include <loadcore.h>
 #include <ioman.h>
+#include <iox_stat.h>
 #include <sifcmd.h>
 #include <thbase.h>
 #include <sysclib.h>
 #include "mapscan.h"
 
-IRX_ID("dl_mapscan", 2, 0);
+IRX_ID("dl_mapscan", 2, 1);
 static SifRpcDataQueue_t queue;
 static SifRpcServerData_t server;
 static int request[16] __attribute__((aligned(64)));
 static mapScanReply_t reply __attribute__((aligned(64)));
 static int directory = -1;
+static mapDirectorySource_e source;
+
+/* USB writes an extended stat before the filename. Keep the full record
+ * off the RPC thread stack even when the selected filesystem is HostFS. */
+static union {
+	io_dirent_t host;
+	iox_dirent_t usb;
+} entry;
 
 static void* dispatch(int command, void* data, int size)
 {
-	io_dirent_t entry;
 	int n;
 	(void)data;
 	(void)size;
@@ -26,17 +33,24 @@ static void* dispatch(int command, void* data, int size)
 			dclose(directory);
 		directory = -1;
 		if (command == MAP_DIRECTORY_OPEN) {
-			directory = dopen(DL_ROOT, 0);
+			directory = dopen("host0:dl", 0);
+			source = MAP_SOURCE_HOST;
+			if (directory < 0) {
+				directory = dopen("mass:/dl", 0);
+				source = MAP_SOURCE_USB;
+			}
+			reply.source = directory < 0 ? MAP_SOURCE_DEFAULT : source;
 			reply.status = directory < 0 ? directory : 1;
 		}
 	} else if (command == MAP_DIRECTORY_NEXT && directory >= 0) {
 		memset(&entry, 0, sizeof(entry));
-		reply.status = dread(directory, &entry);
+		reply.status = dread(directory, &entry.host);
 		if (reply.status > 0) {
-			for (n = 0; n < sizeof(reply.name) - 1 && entry.name[n]; ++n)
-				reply.name[n] = entry.name[n];
+			const char* name = source == MAP_SOURCE_USB ? entry.usb.name : entry.host.name;
+			for (n = 0; n < sizeof(reply.name) - 1 && name[n]; ++n)
+				reply.name[n] = name[n];
 			/* Long filenames cannot fit our map ABI; ignore them safely. */
-			if (entry.name[n])
+			if (name[n])
 				reply.name[0] = 0;
 		}
 	} else
@@ -61,7 +75,7 @@ int _start(int argc, char** argv)
 	memset(&thread, 0, sizeof(thread));
 	thread.attr = TH_C;
 	thread.thread = serve;
-	thread.priority = 40;
+	thread.priority = 0x68;
 	thread.stacksize = 0x1000;
 	SifInitRpc(0);
 	id = CreateThread(&thread);

@@ -10,10 +10,17 @@ typedef enum mapDirectoryCommand {
 	MAP_DIRECTORY_CLOSE = 3
 } mapDirectoryCommand_e;
 
+typedef enum mapDirectorySource {
+	MAP_SOURCE_DEFAULT = 0,
+	MAP_SOURCE_HOST = 1,
+	MAP_SOURCE_USB = 2
+} mapDirectorySource_e;
+
 typedef struct mapScanReply {
 	/* 0x00 */ int status;
 	/* 0x04 */ char name[256];
-	/* 0x104 */ char padding[60];
+	/* 0x104 */ int source;
+	/* 0x108 */ char padding[56];
 } mapScanReply_t;
 
 #endif

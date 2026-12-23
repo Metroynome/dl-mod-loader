@@ -13,6 +13,16 @@ static SifRpcClientData_t client __attribute__((aligned(64)));
 static int request[16] __attribute__((aligned(64)));
 static mapScanReply_t reply __attribute__((aligned(64)));
 static int pending, loading, attempted, bindRetries;
+static int source;
+
+const char* mapDirectoryRoot(void)
+{
+	if (source == MAP_SOURCE_HOST)
+		return "host0:dl/";
+	if (source == MAP_SOURCE_USB)
+		return "mass:/dl/";
+	return DL_ROOT "/";
+}
 
 void* mapAlloc(u32 size)
 {
@@ -84,6 +94,7 @@ int mapDirectoryIdle(void)
 
 void mapDirectoryReset(void)
 {
+	source = MAP_SOURCE_DEFAULT;
 	pending = loading = attempted = bindRetries = 0;
 	memset(&client, 0, sizeof(client));
 }
@@ -128,6 +139,8 @@ int mapDirectoryPoll(char* name)
 	u32 i;
 	if (rpcBusy(&client))
 		return MAP_DIRECTORY_PENDING;
+	if (reply.source && reply.status > 0)
+		source = reply.source;
 	if (name) {
 		for (i = 0; i < sizeof(reply.name); ++i)
 			name[i] = reply.name[i];

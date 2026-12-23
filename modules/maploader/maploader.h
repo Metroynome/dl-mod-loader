@@ -46,6 +46,7 @@ int mapReadPart(const mapRecord_t* map, const char* extension, void* dest, u32 s
 void* memset(void* dest, int value, u32 size);
 void* mapAlloc(u32 size);
 void mapFree(void* p);
+const char* mapDirectoryRoot(void);
 int mapDirectoryIdle(void);
 void mapDirectoryReset(void);
 int mapDirectoryReady(void);

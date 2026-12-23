@@ -1,0 +1,4 @@
+LIBRARY = librac4
+MODE = both
+REGIONS = ntscu pal ntscj ntsck
+EE_OBJS = main.o list.o menu-backend.o

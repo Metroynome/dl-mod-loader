@@ -1,0 +1,5 @@
+LIBRARY = none
+MODE = multiplayer
+REGIONS = ntscu pal ntscj ntsck
+REQUIRES = modmenu
+EE_OBJS = main.o

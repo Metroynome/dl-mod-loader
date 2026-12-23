@@ -15,6 +15,7 @@ u32 cardConnection(void);
 u32 platformMode(u32 layout);
 u32 platformContext(u32 mode);
 u32 platformMemorySize(void);
+int platformReloadMenu(const moduleApi_t* api);
 int platformReady(u32 mode);
 void platformApi(moduleApi_t* api, u32 mode);
 #endif

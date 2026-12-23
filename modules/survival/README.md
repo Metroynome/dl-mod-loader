@@ -42,7 +42,8 @@ host0:dl. USB driver startup and hardware compatibility are still pending.
 
 ## Forge registration
 
-Set `probeMaps=1` to enable verified maps. The legacy switches `probeEnemy`,
+Enable `maploader local` and `survival local` in `dl/config/modules.txt`.
+Verified maps appear automatically without a Survival INI file. The legacy switches `probeEnemy`,
 `probeTorval` and `testWaves` default to 1 for normal gameplay. The largest supported WAD is Kavu Island at 17,403,904 bytes (0x01099000).
 Use the matching NTSC-U .version, .code, .wad, .sound and .map files together.
 
@@ -64,7 +65,7 @@ Keep map-specific behavior such as the Mountain Pass bank separate.
 
 ## Oozla v42
 
-Enable probeMaps, probeEnemy and testWaves for OozlaSurvival. The base is 46
+OozlaSurvival uses the default wave settings. The base is 46
 and the external script is 161,312 bytes (CRC32 0x261ed3f4). The map registers
 39 items including Fire Bolt. It has ten enemy definitions. Zombies and
 Swampers start in round one. The Spiders wave starts at round 10 and
@@ -72,8 +73,7 @@ repeats every ten rounds with a 0.75 spawn count factor and no random drops.
 
 ## Mountain Pass v51
 
-Enable maploader local and survival local, then set probeMaps=1, probeEnemy=1
-and testWaves=1. Select Mountain Pass in Local Play. The map has a 16,879,616-byte
+Select Mountain Pass in Local Play. The map has a 16,879,616-byte
 WAD and a 159,048-byte external script (CRC32 0x62d04d57, base 51).
 The WAD also includes an obsolete update. Only the verified external script
 should run. The offline adapter shares Torval's combat, wave, store, HUD,
@@ -124,7 +124,6 @@ Use these settings in dl/config/survival.ntscu.ini. Debug cheats default to off.
 
 ```ini
 [settings]
-probeMaps=1
 probeTorval=1
 probeEnemy=1
 testWaves=1

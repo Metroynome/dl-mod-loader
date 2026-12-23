@@ -1,3 +1,5 @@
+#include "loaderinfo.h"
+#include "reload.h"
 /* Shared menu core. Other modules own gameplay behavior; this module owns
  * registration, selection, input and drawing. No server connection is needed. */
 #include "modules/modmenu/include/modmenu.h"
@@ -424,6 +426,16 @@ static void setProgress(const char* label, int current, int total)
 	progressTotal = total;
 }
 
+static const moduleReload_t* reload;
+
+static const loaderSettings_t* findSettings(void)
+{
+	if (!loader->findService || loader->context == DL_CONTEXT_ONLINE)
+		return 0;
+	return loader->findService(DL_SETTINGS_SERVICE, 1);
+}
+
+
 static void drawProgress(void)
 {
 	float portion = progressTotal > 0 ? (float)progressCurrent / progressTotal : 0;
@@ -441,7 +453,7 @@ static void drawProgress(void)
 		x += ((progressPulse++ % 80) / 80.0f) * .30f;
 		portion = .25f;
 	}
-	menuBackendBox(x, .52f, .4f * portion, .025f, 0x80000040);
+	menuBackendBox(x, .52f, .4f * portion, .025f, DL_PROGRESS_COLOR);
 }
 
 /* The owning module supplies the content and dismisses on deactivation. */
@@ -620,7 +632,11 @@ static void repeatRange(u32 buttons, u32 pressed)
 		repeatButton = 0;
 		return;
 	}
+#ifdef _EE
 	__asm__ volatile("mfc0 %0, $9" : "=r"(now));
+#else
+	now = 0;
+#endif
 	if (repeatButton != button || repeatItem != selectedItem || (pressed & button)) {
 		repeatButton = button;
 		repeatItem = selectedItem;
@@ -761,8 +777,17 @@ static void draw(void)
 		    .14f, .52f, 0x80ffffff, loader->mode == DL_MODE_CAMPAIGN ? "Mode: Campaign" : "Mode: Multiplayer");
 		menuBackendText(.53f, .52f, 0x80ffffff, region);
 		menuBackendText(.14f, .575f, 0x80ffffff, "Menu works without a server connection.");
-		menuBackendText(.13f, .66f, 0x80ffffff, "D-pad: Browse settings / change values");
-		menuBackendText(.13f, .715f, 0x80ffffff, "Enable mods in modules.txt, then restart.");
+		if (loader->context != DL_CONTEXT_ONLINE)
+			menuBackendText(.13f, .66f, 0x80ffffff, findSettings() ?
+			                "\x13 Loader Settings    Start + Select" : "Loader Settings not loaded");
+		else
+			menuBackendText(.13f, .66f, 0x80ffffff, "D-pad: Browse settings / change values");
+		if (reload && reload->request(0)) {
+			menuBackendBox(.13f, .71f, .33f, .062f, 0x80000060);
+			menuBackendText(.145f, .72f, 0x80ffffff, "\x10 Reload Modules");
+		} else {
+			menuBackendText(.13f, .715f, 0x80808080, "Reload unavailable");
+		}
 		drawFooter();
 		return;
 	}
@@ -775,16 +800,33 @@ static void draw(void)
 		for (i = -4; i <= 4; ++i) {
 			int item = (t->cursor + i + t->count * 4) % t->count;
 			const char* label = t->listLabel(t->context, item);
+			char tag[16];
+			float tagWidth = 0;
+			u32 tagColor = 0;
+			if ((label[0] == MODMENU_TAG_AQUA[0] || label[0] == MODMENU_TAG_PURPLE[0]) && label[1] == '[') {
+				int len = 0;
+				while (len < 14 && label[len + 1] && label[len + 1] != ']') {
+					tag[len] = label[len + 1];
+					++len;
+				}
+				if (label[len + 1] == ']') {
+					tag[len] = ']';
+					tag[len + 1] = 0;
+					tagColor = label[0] == MODMENU_TAG_AQUA[0] ? 0x80e0e040 : 0x80ff80c0;
+					tagWidth = menuBackendWidth(tag);
+					label += len + 2;
+				}
+			}
 			float x = .875f - menuBackendWidth(label);
 			/* Long names stay inside their pane; the game clips neither text
              * nor tabs, so truncate only the drawn copy when necessary. */
 			char shortLabel[48];
 			int n = 0;
-			if (x < .495f) {
+			if (x - tagWidth < .495f) {
 				while (label[n] && n < 44) {
 					shortLabel[n] = label[n];
 					shortLabel[n + 1] = 0;
-					if (menuBackendWidth(shortLabel) > .35f)
+					if (tagWidth + menuBackendWidth(shortLabel) > .35f)
 						break;
 					++n;
 				}
@@ -794,6 +836,8 @@ static void draw(void)
 				label = shortLabel;
 				x = .875f - menuBackendWidth(label);
 			}
+			if (tagColor)
+				menuBackendText(x - tagWidth, .525f + i * .05f, tagColor, tag);
 			menuBackendText(x, .525f + i * .05f, 0x80ffffff, label);
 		}
 		if (t->listInfo)
@@ -920,6 +964,9 @@ int moduleInit(const moduleApi_t* api)
 	loader = api;
 
 	loader->setLifecycle(0, deactivate);
+	reload = moduleReloadFind(api);
+	if (reload)
+		reload->allow(0);
 	homeTab = addTab("modmenu.home", "Mod Menu", DL_MODE_BOTH);
 	if (homeTab < 0)
 		return -1;
@@ -981,6 +1028,22 @@ static void updateMenu(void)
 		return;
 	}
 	pressed = buttons & ~previousButtons;
+	if (((buttons & DL_SETTINGS_COMBO) == DL_SETTINGS_COMBO && (pressed & DL_SETTINGS_COMBO)) ||
+	    (opened && selectedTab == homeTab && (pressed & 0x2000))) {
+		const loaderSettings_t* settings = findSettings();
+		if (settings && settings->open()) {
+			menuBackendCapture(loader->mode);
+			previousButtons = buttons;
+			return;
+		}
+	}
+	if (reload && (((buttons & DL_RELOAD_COMBO) == DL_RELOAD_COMBO && (pressed & DL_RELOAD_COMBO)) ||
+	               (opened && selectedTab == homeTab && (pressed & 0x4000))) && reload->request(1)) {
+		previousButtons = closingButtons = buttons;
+		opened = 0;
+		menuBackendCapture(loader->mode);
+		return;
+	}
 	/* Thumbstick shortcuts belong to front-end menus, not gameplay.
      * In-game opening is exclusively through the pause-menu callback. */
 	if (loader->context != DL_CONTEXT_ONLINE && (loader->mode == DL_MODE_MULTIPLAYER ? level == 39 : level < 0) &&

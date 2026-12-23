@@ -1,3 +1,4 @@
+#include "reload.h"
 /* Forge boot and Local Play controls. Map Loader owns map transitions. */
 #include "modules/forge/include/forge.h"
 #include "modules/modmenu/include/modmenu.h"
@@ -258,6 +259,11 @@ static void deactivate(void)
 	lastReady = -1;
 }
 
+static int canReload(void)
+{
+	return bootStage == FORGE_BOOT_DONE && forgeTravelState() != FORGE_LOADING;
+}
+
 /*
  * NAME : forgeMultiplayerInit
  * DESCRIPTION : Initialize multiplayer controls and the shared boot route.
@@ -276,6 +282,9 @@ int forgeMultiplayerInit(const moduleApi_t* api)
 	api->loadConfig("forge", settings, sizeof(settings) / sizeof(settings[0]));
 	api->restrictContexts(DL_CONTEXT_CAMPAIGN | DL_CONTEXT_LOCAL);
 	api->setLifecycle(activate, deactivate);
+	const moduleReload_t* reload = moduleReloadFind(api);
+	if (reload)
+		reload->allow(canReload);
 	enabled = 1;
 	reloadHeld = 1;
 	bootLocalPlay();

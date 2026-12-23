@@ -1,3 +1,4 @@
+#include "reload.h"
 /* Standalone Custom Maps tab. Map selection is independent of menu internals;
  * file IO and game hooks live in files.c and multiplayer.c respectively. */
 #include "dlstorage.h"
@@ -319,9 +320,23 @@ static int listFocus(void)
 
 static const char* mapLabel(void* context, int index)
 {
+	static char label[48];
+	const char* tag;
+	int length;
 	(void)context;
 	index = listEntry(index);
-	return index == -1 ? "None" : index < 0 ? mapRetailName(-index) : mapRecords[index].name;
+	if (index == -1)
+		return "None";
+	if (index < 0)
+		tag = MODMENU_TAG_AQUA "[Vanilla] ";
+	else if (mapRecords[index].forcedMode == SURVIVAL_MODE)
+		tag = MODMENU_TAG_PURPLE "[Survival] ";
+	else
+		return mapRecords[index].name;
+	for (length = 0; tag[length]; ++length)
+		label[length] = tag[length];
+	copy(label + length, index < 0 ? mapRetailName(-index) : mapRecords[index].name, sizeof(label) - length);
+	return label;
 }
 
 static int pendingMap = -1, confirmYes;
@@ -545,12 +560,20 @@ static void deactivate(void)
 	mapScanRelease();
 }
 
+static int canReload(void)
+{
+	return !mapScanActive() && !mapLoading() && mapHopResult != 1 && mapDirectoryIdle();
+}
+
 int moduleInit(const moduleApi_t* api)
 {
 	if (api->version < DL_API_VERSION || api->size < sizeof(*api))
 		return -1;
 	mapApi = api;
 	api->setLifecycle(0, deactivate);
+	const moduleReload_t* reload = moduleReloadFind(api);
+	if (reload)
+		reload->allow(canReload);
 	/* Explicit opt-in for a future server without Horizon. Missing/invalid
 	 * configuration remains disabled; read once at boot. */
 	{

@@ -1,5 +1,5 @@
 /* DL host module loader. No heap resizing or game allocator patches.
- * Flow: choose the current game's API -> read modules.txt once -> validate and
+ * Flow: choose the current game's API -> read modules.txt -> validate and
  * load each image -> initialize/update only modules matching the active mode.
  * Memory: discovery at a0000; code, table and state follow. Modules start at
  * the aligned loader end, or at 02000000 when expanded EE RAM is available.
@@ -11,6 +11,9 @@
 #include "platform.h"
 #include "strings.h"
 #include "requirements.h"
+#include "reload.h"
+#include "loaderinfo.h"
+#include "card-image.h"
 
 #ifndef MODULE_START
 #define MODULE_START (((u32)_loader_end + 63) & ~(u32)63)
@@ -75,6 +78,17 @@ typedef struct loaderState {
 	/* 0x20c */ moduleService_t services[8];
 	/* 0x28c */ u32 poolStart;
 	/* 0x290 */ u32 poolEnd;
+	/* 0x294 */ moduleReloadGuard_t guards[MODULE_LIMIT];
+	/* 0x2b4 */ u32 reloadable;
+	/* 0x2b8 */ u32 requested;
+	/* 0x2bc */ u32 progress;
+	/* 0x2c0 */ u32 total;
+	/* 0x2c4 */ u32 delay;
+	/* 0x2c8 */ u32 failed;
+	/* 0x2cc */ u32 offsets[MODULE_LIMIT];
+	/* 0x2ec */ u32 modes[MODULE_LIMIT];
+	/* 0x30c */ char list[DL_LIST_BYTES];
+	/* 0xb0c */ loaderInfo_t info;
 } loaderState_t;
 
 extern u8 _loader_end[];
@@ -175,9 +189,61 @@ static int publishService(u32 id, u32 version, const void* table)
 	return -1;
 }
 
+static void allowReload(moduleReloadGuard_t guard)
+{
+	u32 i = STATE->currentModule;
+	if (!i || i > STATE->count || STATE->modules[i - 1].initialized)
+		return;
+	STATE->guards[i - 1] = guard;
+	STATE->reloadable |= 1 << (i - 1);
+}
+
+static int requestReload(int submit)
+{
+	if (!STATE->listLoaded || STATE->configBusy || STATE->progress || !platformReloadMenu(&loaderApi))
+		return 0;
+	for (u32 i = 0; i < STATE->count; ++i) {
+		loadedModule_t* m = &STATE->modules[i];
+		if (!m->initialized)
+			continue;
+		if (!(STATE->reloadable & (1 << i)))
+			return 0;
+		if (m->active && STATE->guards[i] && !STATE->guards[i]())
+			return 0;
+	}
+	if (submit)
+		STATE->requested = 1;
+	return 1;
+}
+
+static const moduleReload_t reloadService = {allowReload, requestReload};
+
+#ifdef DL_CARD_BOOT
+/* Detach from the next resident sync entry, never from an executing module. */
+static int resetCard;
+static int requestCardReset(void)
+{
+	if (loaderApi.mode != DL_MODE_MULTIPLAYER || loaderApi.context != DL_CONTEXT_LOCAL ||
+	    cardConnection() || cardMenuId() != 0xff || STATE->progress || STATE->requested)
+		return 0;
+	resetCard = 1;
+	return 1;
+}
+#endif
+
+static const loaderInfo_t* getLoaderInfo(void);
+
 static const void* findService(u32 id, u32 version)
 {
 	u32 i;
+#ifdef DL_CARD_BOOT
+	if (id == CARD_RESET_SERVICE && version == 1)
+		return requestCardReset;
+#endif
+	if (id == DL_LOADER_INFO_SERVICE && version == 1)
+		return getLoaderInfo();
+	if (id == DL_RELOAD_SERVICE && version == 1)
+		return &reloadService;
 	for (i = 0; i < 8; ++i) {
 		moduleService_t* s = &STATE->services[i];
 		if (s->id == id && s->version == version && s->owner && moduleAllowed(&STATE->modules[s->owner - 1]))
@@ -318,9 +384,10 @@ int cardShouldUnload(void)
 		cardResume = STATE->magic == LOADER_MAGIC;
 		memset((void*)patch, 0, 0x10000);
 	}
-	if (DL_LOADER_DISCOVERY_ADDRESS == CARD_EXPANDED_BASE)
-		return 0;
-	if (!cardConnection() && menu != 0x10e && menu != 0x12c)
+	if (resetCard && (menu != 0xff || cardConnection()))
+		resetCard = 0;
+	if (!resetCard && (DL_LOADER_DISCOVERY_ADDRESS == CARD_EXPANDED_BASE ||
+	    (!cardConnection() && menu != 0x10e && menu != 0x12c)))
 		return 0;
 	if (sync[0] != (0x08000000 | ((u32)cardEntry >> 2)) || sync[1] ||
 	    *(volatile u32*)0x0011a518 != 0x2cc20008 || !platformReady(DL_MODE_MULTIPLAYER))
@@ -328,7 +395,7 @@ int cardShouldUnload(void)
 
 	STATE->busy = 1;
 	platformApi(&loaderApi, DL_MODE_MULTIPLAYER);
-	loaderApi.context = DL_CONTEXT_ONLINE;
+	loaderApi.context = resetCard ? DL_CONTEXT_LOCAL : DL_CONTEXT_ONLINE;
 	moduleRequirementsShutdown();
 	for (u32 i = STATE->count; i > 0; --i) {
 		loadedModule_t* module = &STATE->modules[i - 1];
@@ -374,7 +441,7 @@ static int validEntry(u32 offset, u32 size)
 	return offset == DL_MODULE_NO_ENTRY || (!(offset & 3) && offset >= sizeof(moduleDiscovery_t) && offset < size);
 }
 
-/* A small monotonic allocator: successful loads retain their slots until restart.
+/* A small monotonic allocator: successful loads retain their slots until reload.
  * Failed loads never consume space. No game heap edits or per-module addresses. */
 static u32 nextModuleAddress(u32 size)
 {
@@ -543,7 +610,7 @@ static void loadModule(const char* name, u32 modes, char names[MODULE_LIMIT][112
 	}
 	/* First successfully loaded, enabled entry wins; aliases cannot run twice. */
 	for (i = 0; i < STATE->count; ++i) {
-		if (sameText(filename, names[i])) {
+		if (sameText(filename, names ? names[i] : MODULE_TABLE->entries[i].name)) {
 			printf("loader: duplicate module skipped: %s\n", name);
 			return;
 		}
@@ -602,7 +669,8 @@ static void loadModule(const char* name, u32 modes, char names[MODULE_LIMIT][112
 		return;
 	}
 	module = &STATE->modules[STATE->count++];
-	strcpy(names[STATE->count - 1], filename);
+	if (names)
+		strcpy(names[STATE->count - 1], filename);
 	module->address = address;
 	module->size = header.memorySize;
 	module->update = 0;
@@ -697,26 +765,43 @@ static int parseModuleLine(char* line, char** name, u32* modes)
 	return validPath(*name) && strlen(*name) <= 96 ? 1 : -1;
 }
 
-/* Read once per boot. Accept LF/CRLF, blank lines and // comments. */
-static int loadModuleList(void)
+static const loaderInfo_t* getLoaderInfo(void)
 {
-	char list[2048], names[MODULE_LIMIT][112]; /* Startup-only list and duplicate names. */
-	char *line, *next, *name;
-	u32 modes, lineNumber = 0;
-	int parsed;
+	loaderInfo_t* info = &STATE->info;
+	u32 next = nextModuleAddress(1);
+	info->table = MODULE_TABLE;
+	info->root = DL_ROOT;
+	info->capacity = STATE->poolEnd - STATE->poolStart;
+	info->available = next < STATE->poolEnd ? STATE->poolEnd - next : 0;
+	info->contexts = DL_CONTEXT_ALL;
+#ifdef DL_CARD_BOOT
+	if (DL_LOADER_DISCOVERY_ADDRESS != CARD_EXPANDED_BASE)
+		info->contexts &= ~DL_CONTEXT_ONLINE;
+#endif
+	info->parse = parseModuleLine;
+	info->resolve = resolveModuleName;
+	return info;
+}
+
+/* Accept LF/CRLF, blank lines and // comments. */
+static int readModuleList(char* list, u32 capacity)
+{
 	u32 size = 0;
-	int fd = fileOpen(DL_ROOT "/config/modules.txt", 1, 0);
+	const char* path = DL_ROOT "/config/modules.txt";
+	int fd = fileOpen(path, 1, 0);
 	int count = 0, valid = 1;
 	/* The config list wins; the root list is a fallback, never merged. */
-	if (fd < 0)
-		fd = fileOpen(DL_ROOT "/modules.txt", 1, 0);
+	if (fd < 0) {
+		path = DL_ROOT "/modules.txt";
+		fd = fileOpen(path, 1, 0);
+	}
 	if (fd < 0) {
 		printf("loader: modules.txt unavailable (%d)\n", fd);
 		return 0;
 	}
-	while (size < sizeof(list) - 1) {
-		count = fileRead(fd, list + size, sizeof(list) - 1 - size);
-		if (count < 0 || (u32)count > sizeof(list) - 1 - size) {
+	while (size < capacity - 1) {
+		count = fileRead(fd, list + size, capacity - 1 - size);
+		if (count < 0 || (u32)count > capacity - 1 - size) {
 			valid = 0;
 			break;
 		}
@@ -724,7 +809,7 @@ static int loadModuleList(void)
 			break;
 		size += count;
 	}
-	if (size == sizeof(list) - 1 && !atEnd(fd))
+	if (size == capacity - 1 && !atEnd(fd))
 		valid = 0;
 	if (fileClose(fd) < 0)
 		valid = 0;
@@ -733,6 +818,19 @@ static int loadModuleList(void)
 		return 0;
 	}
 	list[size] = 0;
+	STATE->info.listPath = path;
+	return 1;
+}
+
+static int loadModuleList(void)
+{
+	char* list = STATE->list;
+	char names[MODULE_LIMIT][112]; /* Startup-only list and duplicate names. */
+	char *line, *next, *name;
+	u32 modes, lineNumber = 0;
+	int parsed;
+	if (!readModuleList(list, sizeof(STATE->list)))
+		return 0;
 	line = list;
 	while (*line) {
 		next = strchr(line, '\n');
@@ -748,6 +846,96 @@ static int loadModuleList(void)
 			break;
 		line = next;
 	}
+	return 1;
+}
+
+/* Validate the new list before dropping any hooks. The list stays in the
+ * resident loader while the module pool is reused one image at a time. */
+static int prepareReload(void)
+{
+	char* line = STATE->list;
+	char filename[112];
+	STATE->total = 0;
+	if (!readModuleList(line, sizeof(STATE->list)))
+		return 0;
+	while (*line) {
+		char *next = strchr(line, '\n'), *name;
+		u32 modes;
+		if (next)
+			*next++ = 0;
+		int parsed = parseModuleLine(line, &name, &modes);
+		if (parsed < 0)
+			return 0;
+		if (parsed && modes) {
+			int valid = resolveModuleName(name, filename);
+			if (valid < 0)
+				return 0;
+			if (valid) {
+				u32 i = STATE->total;
+				if (i >= MODULE_LIMIT)
+					return 0;
+				STATE->offsets[i] = name - STATE->list;
+				STATE->modes[i] = modes;
+				++STATE->total;
+			}
+		}
+		if (!next)
+			break;
+		line = next;
+	}
+	return 1;
+}
+
+static void clearModules(void)
+{
+	moduleRequirementsShutdown();
+	for (u32 i = STATE->count; i; --i) {
+		loadedModule_t* m = &STATE->modules[i - 1];
+		STATE->currentModule = i;
+		if (m->active && m->deactivate)
+			m->deactivate();
+	}
+	STATE->currentModule = 0;
+	for (u32 i = 0; i < STATE->count; ++i) {
+		loadedModule_t* m = &STATE->modules[i];
+		memset((void*)m->address, 0, m->size);
+	}
+	memset(STATE->modules, 0, sizeof(STATE->modules));
+	memset(STATE->services, 0, sizeof(STATE->services));
+	memset(STATE->guards, 0, sizeof(STATE->guards));
+	STATE->reloadable = STATE->count = MODULE_TABLE->count = 0;
+	memset(MODULE_TABLE->entries, 0, sizeof(MODULE_TABLE->entries));
+	moduleRequirementsReset(STATE->poolStart == EXTRA_RAM_START);
+	syncCode();
+}
+
+static int reloadTick(void)
+{
+	if (!STATE->progress) {
+		if (!STATE->requested)
+			return 0;
+		STATE->requested = 0;
+		if (!requestReload(0))
+			return 0;
+		STATE->failed = !prepareReload();
+		if (!STATE->failed)
+			clearModules();
+		else
+			STATE->total = 0;
+		STATE->progress = 1;
+		STATE->delay = 0;
+	} else if (STATE->progress <= STATE->total) {
+		u32 i = STATE->progress++ - 1;
+		u32 before = STATE->count;
+		loadModule(STATE->list + STATE->offsets[i], STATE->modes[i], 0);
+		if (STATE->count == before)
+			STATE->failed = 1;
+	} else if (++STATE->delay >= (STATE->failed ? 120 : 35) || !platformReloadMenu(&loaderApi)) {
+		moduleRequirementsShutdown();
+		STATE->progress = 0;
+		return 0;
+	}
+	moduleReloadDraw(STATE->progress, STATE->total + 1, STATE->failed);
 	return 1;
 }
 
@@ -813,9 +1001,10 @@ void loaderTick(u32 layout)
 	installExceptionHandler();
 #endif
 
-	/* A missing list can be retried on a later tick. Once accepted, restart
-     * emulation to change modules: arbitrary patches cannot safely be undone.
-     */
+	if (reloadTick()) {
+		STATE->busy = 0;
+		return;
+	}
 	if (!STATE->listLoaded && !STATE->retryTicks) {
 		printf("loader: starting region %u, mode %u\n", loaderApi.region, mode);
 		printf("loader: module pool %08x-%08x\n", STATE->poolStart, STATE->poolEnd - 1);

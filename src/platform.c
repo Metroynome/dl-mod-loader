@@ -158,3 +158,20 @@ u32 platformContext(u32 mode)
 	}
 	return 0;
 }
+
+int platformReloadMenu(const moduleApi_t* api)
+{
+	int level = currentLevel();
+#ifdef DL_CARD_BOOT
+	/* The universal card's resident popup renderer uses NTSC-U bindings. */
+	if (api->region != 1)
+		return 0;
+#endif
+	if (api->context == DL_CONTEXT_CAMPAIGN)
+		return level == -1;
+	if (api->context != DL_CONTEXT_LOCAL || (level != 0 && level != 39))
+		return 0;
+	u32 active = *(volatile u32*)0x011c7108;
+	u32 menu = *(volatile u32*)(api->region >= 3 ? 0x0035dcb8 : 0x003434b8);
+	return menu == 0xff || (active && active == *(volatile u32*)0x011c70c8);
+}

@@ -102,7 +102,7 @@ int roundDisablesDrops(void);
 extern const moduleApi_t* loader;
 extern survivalState_t state;
 extern survivalMap_t map;
-int loadSurvivalConfig(void);
+void loadSurvivalConfig(void);
 void updateSpawnProbe(void);
 void spawnProbeZombie(Player* player);
 extern int probeEnabled, probeEnemy, probeTorval, testWaves;

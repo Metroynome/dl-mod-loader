@@ -1,4 +1,6 @@
 #include "requirements.h"
+#include "reload.h"
+#include "platform.h"
 #include "config.h"
 #include "strings.h"
 #include "modules/modmenu/include/modmenu.h"
@@ -21,13 +23,41 @@ static int noticeCount, currentNotice, extraRamAvailable;
 static int ownsModal, ownsFallback, backendActive;
 static u32 previousButtons, closingButtons, previousMode;
 
-#ifdef DL_CARD_BOOT
 void moduleRequirementsShutdown(void)
 {
 	if (backendActive)
 		menuBackendDeactivate();
+	backendActive = 0;
 }
-#endif
+
+static u32 reloadStep, reloadTotal;
+static int reloadError;
+
+static void drawReload(void)
+{
+	const moduleApi_t* api = moduleConfigApi();
+	if (!menuBackendReady(api->mode))
+		return;
+	menuBackendCapture(api->mode);
+	menuBackendBox(.24f, .36f, .52f, .25f, 0x80404040);
+	menuBackendBox(.25f, .37f, .5f, .23f, 0x80202020);
+	menuBackendText(.28f, .43f, 0x80ffffff, reloadError ? "Check module files" :
+	                reloadStep == reloadTotal ? "Modules loaded" : "Reloading modules...");
+	menuBackendBox(.30f, .52f, .40f, .025f, 0x80101010);
+	menuBackendBox(.30f, .52f, .40f * reloadStep / reloadTotal, .025f, DL_PROGRESS_COLOR);
+}
+
+void moduleReloadDraw(u32 step, u32 total, int failed)
+{
+	const moduleApi_t* api = moduleConfigApi();
+	if (!platformReloadMenu(api))
+		return;
+	reloadStep = step;
+	reloadTotal = total;
+	reloadError = failed;
+	backendActive = 1;
+	menuBackendUpdate(api->mode, drawReload);
+}
 
 /*
  * NAME : moduleRequirementsReset
@@ -218,6 +248,17 @@ void moduleRequirementsTick(void)
 {
 	const moduleApi_t* api = moduleConfigApi();
 	int i, pending = 0;
+	static int held;
+	if (!modmenuFind(api) && !ownsFallback && platformReloadMenu(api) && menuBackendReady(api->mode)) {
+		u32 buttons = menuBackendButtons(api->mode);
+		int chord = (buttons & DL_RELOAD_COMBO) == DL_RELOAD_COMBO;
+		if (chord && !held) {
+			const moduleReload_t* reload = moduleReloadFind(api);
+			if (reload)
+				reload->request(1);
+		}
+		held = chord;
+	}
 	for (i = 0; i < noticeCount; ++i)
 		if (!notices[i].shown && moduleRequirementsMissing(notices[i].required))
 			pending = 1;

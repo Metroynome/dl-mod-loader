@@ -1,4 +1,3 @@
-#include "dlstorage.h"
 #include "maploader.h"
 #include "survival.h"
 #include <libdl/map.h>
@@ -94,7 +93,7 @@ int mapOpenPart(const mapRecord_t* map, const char* extension)
 		return -1;
 	if (!validName(map->filename, sizeof(map->filename)))
 		return -1;
-	append(path, &pos, DL_ROOT "/");
+	append(path, &pos, mapDirectoryRoot());
 	append(path, &pos, map->filename);
 #if DL_MODULE_REGION == 2
 	append(path, &pos, ".pal");
@@ -147,7 +146,7 @@ int mapReadInfo(const mapRecord_t* map, char* author, char* description)
 	author[0] = description[0] = 0;
 	if (!validName(map->filename, sizeof(map->filename)))
 		return 0;
-	append(path, &pos, DL_ROOT "/");
+	append(path, &pos, mapDirectoryRoot());
 	append(path, &pos, map->filename);
 	append(path, &pos, ".version");
 	fd = mapApi->open(path, 1, 0);
@@ -209,7 +208,7 @@ static int inspect(mapRecord_t* m)
 	char path[176];
 	u32 pos = 0;
 	int fd, n, total = 0, code;
-	append(path, &pos, DL_ROOT "/");
+	append(path, &pos, mapDirectoryRoot());
 	append(path, &pos, m->filename);
 	append(path, &pos, ".version");
 	fd = mapApi->open(path, 1, 0);

@@ -3,6 +3,10 @@
 
 #include "module.h"
 
+/* List labels may prefix a bracketed tag with a color selector. */
+#define MODMENU_TAG_AQUA "\x01"
+#define MODMENU_TAG_PURPLE "\x02"
+
 #define MODMENU_SERVICE_ID        (0x4d454e55)
 #define MODMENU_API_VERSION       (1)
 #define MODMENU_ACTION            (1)
