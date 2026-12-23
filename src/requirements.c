@@ -21,6 +21,14 @@ static int noticeCount, currentNotice, extraRamAvailable;
 static int ownsModal, ownsFallback, backendActive;
 static u32 previousButtons, closingButtons, previousMode;
 
+#ifdef DL_CARD_BOOT
+void moduleRequirementsShutdown(void)
+{
+	if (backendActive)
+		menuBackendDeactivate();
+}
+#endif
+
 /*
  * NAME : moduleRequirementsReset
  * DESCRIPTION : Initialize requirement notices for this boot.
@@ -222,6 +230,11 @@ void moduleRequirementsTick(void)
 		updateRequirements();
 		return;
 	}
+#ifdef DL_CARD_BOOT
+	/* The standalone fallback renderer links only the US graphics tables. */
+	if (api->region != 1)
+		return;
+#endif
 	backendActive = 1;
 	menuBackendUpdate(api->mode, updateRequirements);
 }

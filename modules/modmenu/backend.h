@@ -17,6 +17,7 @@ void menuBackendBox(float x, float y, float width, float height, u32 color);
 void menuBackendText(float x, float y, u32 color, const char* text);
 float menuBackendWidth(const char* text);
 int menuBackendLevel(void);
+void menuBackendDrawHint(void);
 void menuBackendNavigate(void);
 void menuBackendAdjust(void);
 int menuBackendPopupReady(u32 mode);

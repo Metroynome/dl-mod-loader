@@ -16,6 +16,7 @@
 #define MODULE_START (((u32)_loader_end + 63) & ~(u32)63)
 #endif
 #define MODULE_END      (0x00100000)
+#define CARD_EXPANDED_BASE (0x07ff0000)
 #define EXTRA_RAM_START (0x02000000)
 #define EXTRA_RAM_END   (0x08000000)
 #define MODULE_LIMIT    (DL_MODULE_LIMIT)
@@ -99,6 +100,10 @@ static void selectModulePool(u32 memorySize)
 	STATE->poolEnd = MODULE_END;
 	if (memorySize == EXTRA_RAM_END) {
 		/* Inspect the handler, never invoke an unsupported BIOS syscall. */
+#ifdef DL_CARD_BOOT
+		if (DL_LOADER_DISCOVERY_ADDRESS != CARD_EXPANDED_BASE)
+			return;
+#endif
 		if (GetSyscallHandler(0x82)) {
 			STATE->poolStart = EXTRA_RAM_START;
 			STATE->poolEnd = EXTRA_RAM_END;
@@ -205,6 +210,7 @@ static void syncCode(void)
 	loaderApi.flushCache(2);
 }
 
+#ifndef DL_CARD_BOOT
 static void installExceptionHandler(void)
 {
 	u8* memory = (u8*)EXCEPTION_ADDRESS;
@@ -248,6 +254,100 @@ static void installExceptionHandler(void)
 	syncCode();
 	printf("loader: exception handler installed\n");
 }
+#endif
+
+#ifdef DL_CARD_BOOT
+extern void cardEntry(void);
+extern void cardPrepareBoot(int campaign);
+extern void cardReleaseBoot(void);
+u32 cardResidentEnd(void)
+{
+	if (!STATE->count)
+		return MODULE_START;
+	loadedModule_t* last = &STATE->modules[STATE->count - 1];
+	return (last->address + last->size + 15) & ~(u32)15;
+}
+
+extern u8 _immutable_end[];
+static int cardResume;
+
+/* Called from the temporary low image before its hook is installed. */
+u32 __attribute__((section(".card"))) cardExpandedBase(const u8* image, u32 size)
+{
+	if (platformMemorySize() != EXTRA_RAM_END || !GetSyscallHandler(0x82))
+		return 0;
+
+	u8* resident = (u8*)CARD_EXPANDED_BASE;
+	u32 span = (u32)_loader_end - DL_LOADER_DISCOVERY_ADDRESS;
+	u32 immutable = (u32)_immutable_end - DL_LOADER_DISCOVERY_ADDRESS;
+	if (span > EXTRA_RAM_END - CARD_EXPANDED_BASE || size > span || immutable > size)
+		return 0;
+
+	loaderState_t* saved = (loaderState_t*)(resident + ((u32)STATE - DL_LOADER_DISCOVERY_ADDRESS));
+	if (saved->magic == LOADER_MAGIC) {
+		if (saved->busy || saved->count > MODULE_LIMIT || saved->poolStart != EXTRA_RAM_START ||
+		    saved->poolEnd != CARD_EXPANDED_BASE)
+			return 0;
+		for (u32 i = 0; i < immutable; ++i) {
+			if (resident[i] != image[i])
+				return 0;
+		}
+		return CARD_EXPANDED_BASE;
+	}
+
+	for (u32 i = 0; i < span; ++i) {
+		if (resident[i])
+			return 0;
+	}
+	for (u32 i = 0; i < size; ++i)
+		resident[i] = image[i];
+	return CARD_EXPANDED_BASE;
+}
+
+/* Unknown screens also occur during Local Play transitions. Only leave on
+ * a positive online signal, before Horizon downloads its own resident code. */
+int cardShouldUnload(void)
+{
+	volatile u32* sync = (volatile u32*)0x00138d70;
+	volatile u32* patch = (volatile u32*)0x01dff000;
+	u32 menu = cardMenuId();
+	if (STATE->busy)
+		return 0;
+	if (cardPatchPointer() == (u32)patch &&
+	    patch[7] == 0 && patch[12] == (u32)sync && patch[16] == 0x0877fc20) {
+		cardResume = STATE->magic == LOADER_MAGIC;
+		memset((void*)patch, 0, 0x10000);
+	}
+	if (DL_LOADER_DISCOVERY_ADDRESS == CARD_EXPANDED_BASE)
+		return 0;
+	if (!cardConnection() && menu != 0x10e && menu != 0x12c)
+		return 0;
+	if (sync[0] != (0x08000000 | ((u32)cardEntry >> 2)) || sync[1] ||
+	    *(volatile u32*)0x0011a518 != 0x2cc20008 || !platformReady(DL_MODE_MULTIPLAYER))
+		return 0;
+
+	STATE->busy = 1;
+	platformApi(&loaderApi, DL_MODE_MULTIPLAYER);
+	loaderApi.context = DL_CONTEXT_ONLINE;
+	moduleRequirementsShutdown();
+	for (u32 i = STATE->count; i > 0; --i) {
+		loadedModule_t* module = &STATE->modules[i - 1];
+		STATE->currentModule = i;
+		if (module->active && module->deactivate)
+			module->deactivate();
+		module->active = 0;
+	}
+	for (u32 i = 0; i < STATE->count; ++i) {
+		loadedModule_t* module = &STATE->modules[i];
+		memset((void*)module->address, 0, module->size);
+	}
+	cardReleaseBoot();
+	sync[0] = 0x27bdffe0;
+	sync[1] = 0xffb00000;
+	syncCode();
+	return 1;
+}
+#endif
 
 static int validPath(const char* path)
 {
@@ -292,7 +392,7 @@ static u32 nextModuleAddress(u32 size)
 static int validHeader(const moduleHeader_t* h)
 {
 	return h->magic == DL_MODULE_MAGIC && h->version == DL_MODULE_VERSION &&
-	       (!h->region || h->region == DL_MODULE_REGION) && h->address == 0x000f0000 && (h->modes & DL_MODE_BOTH) &&
+	       (!h->region || h->region == loaderApi.region) && h->address == 0x000f0000 && (h->modes & DL_MODE_BOTH) &&
 	       !(h->modes & ~(DL_MODE_BOTH | DL_REQUIRE_ALL)) && h->imageSize >= sizeof(moduleDiscovery_t) && !(h->imageSize & 3) &&
 	       h->imageSize <= h->memorySize &&
 	       h->relocationCount <= (h->imageSize - sizeof(moduleDiscovery_t)) / 4 &&
@@ -366,7 +466,12 @@ static int endsWith(const char* text, const char* suffix)
 static int resolveModuleName(const char* name, char* filename)
 {
 	char base[112];
-	const char* region = DL_REGION_NAME;
+#ifdef DL_CARD_BOOT
+	const char* activeRegion = cardRegionName();
+#else
+	const char* activeRegion = DL_REGION_NAME;
+#endif
+	const char* region = activeRegion;
 	u32 i;
 	if (strlen(name) > 96)
 		return -1;
@@ -386,6 +491,8 @@ static int resolveModuleName(const char* name, char* filename)
 		region = "pal";
 	else if (endsWith(base, ".ntscj"))
 		region = "ntscj";
+	else if (endsWith(base, ".ntsck"))
+		region = "ntsck";
 	else
 		region = 0;
 	if (region)
@@ -397,10 +504,12 @@ static int resolveModuleName(const char* name, char* filename)
 		if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
 			return -1;
 	}
-	if (region && !sameText(region, DL_REGION_NAME))
+	if (region && !sameText(region, activeRegion))
 		return 0;
 	strcpy(filename, base);
-	strcat(filename, "." DL_REGION_NAME ".bin");
+	strcat(filename, ".");
+	strcat(filename, activeRegion);
+	strcat(filename, ".bin");
 	return 1;
 }
 
@@ -415,6 +524,12 @@ static void loadModule(const char* name, u32 modes, char names[MODULE_LIMIT][112
 	u32 address;
 
 	u32 contexts = (modes & NAMED_CONTEXTS) ? (modes & ~NAMED_CONTEXTS) : modeContexts(modes);
+#ifdef DL_CARD_BOOT
+	if (DL_LOADER_DISCOVERY_ADDRESS != CARD_EXPANDED_BASE)
+		contexts &= DL_CONTEXT_CAMPAIGN | DL_CONTEXT_LOCAL;
+	if (!contexts)
+		return;
+#endif
 	if (modes & NAMED_CONTEXTS)
 		modes = (contexts & 1 ? 1 : 0) | (contexts & 6 ? 2 : 0);
 	if (!modes || (modes & ~(u32)3) || (contexts & ~DL_CONTEXT_ALL))
@@ -467,6 +582,16 @@ static void loadModule(const char* name, u32 modes, char names[MODULE_LIMIT][112
 		fileClose(fd);
 		return;
 	}
+#ifdef DL_CARD_BOOT
+	/* OPL builds and per-game settings can occupy extra low memory. */
+	for (i = 0; i < header.memorySize; ++i) {
+		if (*(volatile u8*)(address + i)) {
+			printf("loader: occupied memory, skipping %s\n", filename);
+			fileClose(fd);
+			return;
+		}
+	}
+#endif
 	memset((void*)address, 0, header.memorySize);
 	valid = readExact(fd, (void*)address, header.imageSize) && relocateModule(fd, &header, address);
 	if (fileClose(fd) < 0)
@@ -642,6 +767,10 @@ void loaderTick(u32 layout)
 		MODULE_TABLE->entrySize = sizeof(moduleInfo_t);
 		MODULE_TABLE->magic = DL_MODULE_TABLE_MAGIC;
 		selectModulePool(platformMemorySize());
+#ifdef DL_CARD_BOOT
+		if (STATE->poolStart == EXTRA_RAM_START)
+			STATE->poolEnd = CARD_EXPANDED_BASE;
+#endif
 		moduleRequirementsReset(STATE->poolStart == EXTRA_RAM_START);
 		STATE->magic = LOADER_MAGIC;
 	}
@@ -658,6 +787,12 @@ void loaderTick(u32 layout)
 	platformApi(&loaderApi, mode);
 	loaderApi.size = sizeof(loaderApi);
 	loaderApi.context = platformContext(mode);
+#ifdef DL_CARD_BOOT
+	if (mode == DL_MODE_CAMPAIGN)
+		cardPrepareBoot(1);
+	else if (mode == DL_MODE_MULTIPLAYER && (loaderApi.region != 1 || cardMenuId() == 0xff))
+		cardPrepareBoot(0);
+#endif
 #if DL_MODULE_REGION == 1
 	/* Local Play's in-game camera slider uses 64 units per 100%. */
 	if (loaderApi.context == DL_CONTEXT_LOCAL && *(volatile int*)0x0021de10 > 0 &&
@@ -674,7 +809,9 @@ void loaderTick(u32 layout)
 	loaderApi.findService = findService;
 	loaderApi.loadConfig = moduleConfigLoad;
 	loaderApi.saveConfig = moduleConfigSave;
+#ifndef DL_CARD_BOOT
 	installExceptionHandler();
+#endif
 
 	/* A missing list can be retried on a later tick. Once accepted, restart
      * emulation to change modules: arbitrary patches cannot safely be undone.
@@ -693,13 +830,23 @@ void loaderTick(u32 layout)
 	/* Clean up all departing modules before any newly active module runs. */
 	for (i = STATE->count; i > 0; --i) {
 		loadedModule_t* m = &STATE->modules[i - 1];
-		if (m->active && !moduleAllowed(m)) {
+		int departing = !moduleAllowed(m);
+#ifdef DL_CARD_BOOT
+		departing |= cardResume;
+#endif
+		if (m->active && departing) {
 			STATE->currentModule = i;
 			if (m->deactivate)
 				m->deactivate();
 			m->active = 0;
 		}
 	}
+#ifdef DL_CARD_BOOT
+	if (cardResume) {
+		printf("loader: resumed %u resident modules\n", STATE->count);
+		cardResume = 0;
+	}
+#endif
 	for (i = 0; i < STATE->count; ++i) {
 		loadedModule_t* module = &STATE->modules[i];
 		if (!(module->modes & STATE->mode) || !(module->contexts & module->policy & loaderApi.context))

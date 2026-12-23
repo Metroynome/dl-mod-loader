@@ -5,7 +5,11 @@
 void platformApi(moduleApi_t* api, u32 mode)
 {
 	api->version = DL_API_VERSION;
+#ifdef DL_CARD_BOOT
+	api->region = cardRegion();
+#else
 	api->region = DL_MODULE_REGION;
+#endif
 	api->mode = mode;
 	api->print = (void*)0x0011d5d8;
 	api->open = (void*)0x0012b338;
@@ -24,16 +28,25 @@ int platformReady(u32 layout)
 	       *(volatile u32*)0x126e20 == 0x24030064;
 }
 
-static u32 levelMode(void)
+static int currentLevel(void)
 {
 	int level;
-#if DL_MODULE_REGION == 2
+#ifdef DL_CARD_BOOT
+	u32 region = cardRegion();
+	level = *(volatile int*)(region == 1 ? 0x0021de10 : region == 2 ? 0x0021de98 : 0x00238618);
+#elif DL_MODULE_REGION == 2
 	level = *(volatile int*)0x0021de98;
 #elif DL_MODULE_REGION == 3 || DL_MODULE_REGION == 4
 	level = *(volatile int*)0x00238618;
 #else
 	level = *(volatile int*)0x0021de10;
 #endif
+	return level;
+}
+
+static u32 levelMode(void)
+{
+	int level = currentLevel();
 	/* The boot menu is -1; multiplayer front-end and staging use 0.
 	 * Co-op planets use campaign IDs +20. Multiplayer uses +40, and
 	 * splitscreen +60. Enumerate known IDs so unknown transitions defer. */
@@ -108,12 +121,23 @@ u32 platformContext(u32 mode)
 	static u32 previousContext;
 	if (mode == DL_MODE_CAMPAIGN)
 		return previousContext = DL_CONTEXT_CAMPAIGN;
-#if DL_MODULE_REGION == 1
 	if (mode == DL_MODE_MULTIPLAYER) {
-		u32 menu = *(volatile u32*)0x3434b8;
-		u32 active = *(volatile u32*)(0x11c7000 + 0x108);
-		int level = *(volatile int*)0x21de10;
-		if (*(volatile u32*)0x1af91c)
+#ifdef DL_CARD_BOOT
+		u32 menu = cardMenuId();
+		u32 connected = cardConnection();
+#elif DL_MODULE_REGION == 3 || DL_MODULE_REGION == 4
+		u32 menu = *(volatile u32*)0x0035dcb8;
+		u32 connected = *(volatile u32*)0x001ca11c;
+#elif DL_MODULE_REGION == 2
+		u32 menu = *(volatile u32*)0x003434b8;
+		u32 connected = *(volatile u32*)0x001af99c;
+#else
+		u32 menu = *(volatile u32*)0x003434b8;
+		u32 connected = *(volatile u32*)0x001af91c;
+#endif
+		u32 active = *(volatile u32*)0x011c7108;
+		int level = currentLevel();
+		if (connected)
 			return previousContext = DL_CONTEXT_ONLINE;
 		if (level > 0)
 			return previousContext = DL_CONTEXT_LOCAL;
@@ -132,6 +156,5 @@ u32 platformContext(u32 mode)
 			return DL_CONTEXT_LOCAL;
 		return previousContext = DL_CONTEXT_ONLINE;
 	}
-#endif
 	return 0;
 }

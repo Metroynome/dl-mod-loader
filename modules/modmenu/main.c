@@ -991,6 +991,9 @@ static void updateMenu(void)
 	}
 	previousButtons = buttons;
 	if (!opened) {
+		if (loader->mode == DL_MODE_MULTIPLAYER && loader->context == DL_CONTEXT_LOCAL &&
+		    level == 39 && !modal)
+			menuBackendDrawHint();
 		repeatButton = 0;
 		if (buttons & closingButtons)
 			menuBackendCapture(loader->mode);

@@ -14,7 +14,12 @@
 #define DL_CONTEXT_LOCAL            (2)
 #define DL_CONTEXT_ONLINE           (4)
 #define DL_CONTEXT_ALL              (7)
+#ifdef DL_CARD_BOOT
+extern u8 _loader_start[];
+#define DL_LOADER_DISCOVERY_ADDRESS ((u32)_loader_start)
+#else
 #define DL_LOADER_DISCOVERY_ADDRESS (0x000a0000)
+#endif
 #define DL_LOADER_DISCOVERY_MAGIC   (0x444c4c44)
 #define DL_MODULE_DISCOVERY_MAGIC   (0x444d4c44)
 #define DL_DISCOVERY_VERSION        (1)
