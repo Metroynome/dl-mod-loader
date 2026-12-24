@@ -1,6 +1,7 @@
 /* NTSC-U Deadlocked loading hooks, derived from Horizon's maploader.c.
  * File reads use the loader's resident hostfs API; no Horizon state is needed. */
 #include "maploader.h"
+#include "reload.h"
 #include "survival.h"
 #include <libdl/game.h>
 #include <libdl/graphics.h>
@@ -214,7 +215,7 @@ static void drawUsbProgress(void)
 		gfxScreenSpaceText(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, .8f, .8f, 0x80ffffff,
 		                   "USB map read failed. Check files and restart.", -1, TEXT_ALIGN_MIDDLECENTER);
 	} else if (usbPhase != USB_IDLE && usbTotal) {
-		gfxScreenSpaceBox(0, .985f, (float)usbDone / usbTotal, .03f, 0x80000080);
+		gfxScreenSpaceBox(0, .985f, (float)usbDone / usbTotal, .03f, DL_PROGRESS_COLOR);
 	}
 }
 

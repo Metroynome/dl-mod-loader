@@ -274,48 +274,43 @@ static void clear(void* context)
 	mapMessage("Retail map selected");
 }
 
-/* Merge the sorted catalog with retail names without a second allocation.
- * Catalog indices remain stable for selection, descriptions and reloads. */
-static int retailPosition(int r)
-{
-	int c = 0, other, position;
-	const char* name = mapRetailName(mapRetailMaps[r].base);
-	while (c < mapCount && mapCompareText(mapRecords[c].name, name) < 0)
-		++c;
-	position = c + 1;
-	/* Native/localized names need not follow the default English ID order. */
-	for (other = 0; other < MAP_RETAIL_COUNT; ++other) {
-		int order = mapCompareText(mapRetailName(mapRetailMaps[other].base), name);
-		if (order < 0 || (order == 0 && other < r))
-			++position;
-	}
-	return position;
-}
+/* Custom rows keep their catalog index. Negative IDs identify vanilla maps. */
+static short mapRows[1 + MAP_LIMIT + MAP_RETAIL_COUNT];
 
-static int listEntry(int index)
+/* Build the merged order when publishing the list, never while drawing it. */
+static int buildMapList(void)
 {
-	int r, p;
-	if (!index)
-		return -1;
-	/* Count retail entries before this row to recover its catalog index. */
-	p = index - 1;
+	const char* names[MAP_RETAIL_COUNT];
+	int target = mapSelection < 0 ? -(int)mapCurrentBase() : mapSelection;
+	int count = mapCount + MAP_RETAIL_COUNT;
+	int i, r, custom = 0, focus = 0;
+
+	mapRows[0] = -1;
+	for (i = 1; i <= count; ++i)
+		mapRows[i] = 0;
+	for (r = 0; r < MAP_RETAIL_COUNT; ++r)
+		names[r] = mapRetailName(mapRetailMaps[r].base);
+
 	for (r = 0; r < MAP_RETAIL_COUNT; ++r) {
-		int position = retailPosition(r);
-		if (index == position)
-			return -(int)mapRetailMaps[r].base;
-		if (index > position)
-			--p;
+		int position = 1;
+		while (position <= mapCount && mapCompareText(mapRecords[position - 1].name, names[r]) < 0)
+			++position;
+		/* Localized vanilla names can sort differently from the ID table.
+		 * Preserve table order for ties and put vanilla before custom. */
+		for (i = 0; i < MAP_RETAIL_COUNT; ++i) {
+			int order = mapCompareText(names[i], names[r]);
+			if (order < 0 || (order == 0 && i < r))
+				++position;
+		}
+		mapRows[position] = -(int)mapRetailMaps[r].base;
 	}
-	return p;
-}
-
-static int listFocus(void)
-{
-	int i, target = mapSelection < 0 ? -(int)mapCurrentBase() : mapSelection;
-	for (i = 0; i < mapCount + MAP_RETAIL_COUNT + 1; ++i)
-		if (listEntry(i) == target)
-			return i;
-	return 0;
+	for (i = 1; i <= count; ++i) {
+		if (!mapRows[i])
+			mapRows[i] = custom++;
+		if (mapRows[i] == target)
+			focus = i;
+	}
+	return focus;
 }
 
 static const char* mapLabel(void* context, int index)
@@ -324,13 +319,13 @@ static const char* mapLabel(void* context, int index)
 	const char* tag;
 	int length;
 	(void)context;
-	index = listEntry(index);
+	index = mapRows[index];
 	if (index == -1)
 		return "None";
 	if (index < 0)
 		tag = MODMENU_TAG_AQUA "[Vanilla] ";
 	else if (mapRecords[index].forcedMode == SURVIVAL_MODE)
-		tag = MODMENU_TAG_PURPLE "[Survival] ";
+		tag = MODMENU_TAG_PURPLE "[\x09Survival\x08] ";
 	else
 		return mapRecords[index].name;
 	for (length = 0; tag[length]; ++length)
@@ -382,7 +377,7 @@ static void selectMap(void* context, int index)
 		return;
 	}
 	if (index) {
-		index = listEntry(index);
+		index = mapRows[index];
 		if (mapStaging() && mapApi->context == DL_CONTEXT_LOCAL && index >= 0 && index < mapCount &&
 		    mapRecords[index].forcedMode == SURVIVAL_MODE &&
 		    (mapSelection < 0 || mapSelection >= mapCount || mapRecords[mapSelection].forcedMode != SURVIVAL_MODE)) {
@@ -422,7 +417,7 @@ static const char* mapInfo(void* context, int index)
 		revision = mapCatalogRevision;
 		cached = -2;
 	}
-	index = listEntry(index);
+	index = mapRows[index];
 	if (index < -1)
 		return "Retail map";
 	if (index == cached)
@@ -483,7 +478,7 @@ static void browseRetailMaps(void* context)
 	(void)context;
 	if (mapScanActive() || !mapHooksReady() || mapLoading())
 		return;
-	menu->setList(tab, mapCount + MAP_RETAIL_COUNT + 1, mapLabel, selectMap, 0, listFocus());
+	menu->setList(tab, mapCount + MAP_RETAIL_COUNT + 1, mapLabel, selectMap, 0, buildMapList());
 	menu->setListInfo(tab, mapInfo);
 }
 
@@ -511,7 +506,7 @@ static int rebuild(int context)
 			ok &= menu->setTabAction(tab, "REFRESH", refreshMaps, 0) == 0;
 		if (editable) {
 			if (mapCount) {
-				ok &= menu->setList(tab, mapCount + MAP_RETAIL_COUNT + 1, mapLabel, selectMap, 0, listFocus()) == 0;
+				ok &= menu->setList(tab, mapCount + MAP_RETAIL_COUNT + 1, mapLabel, selectMap, 0, buildMapList()) == 0;
 				ok &= menu->setListInfo(tab, mapInfo) == 0;
 			} else {
 				ok &= add(mapCatalogReady ? "No custom maps found" : status, MODMENU_LABEL, 0, 0, 1);

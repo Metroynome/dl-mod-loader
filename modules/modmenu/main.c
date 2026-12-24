@@ -813,8 +813,11 @@ static void draw(void)
 					tag[len] = ']';
 					tag[len + 1] = 0;
 					tagColor = label[0] == MODMENU_TAG_AQUA[0] ? 0x80e0e040 : 0x80ff80c0;
-					tagWidth = menuBackendWidth(tag);
+					/* Reserve the gap even when the font trims leading spaces. */
+					tagWidth = menuBackendWidth(tag) + .015f;
 					label += len + 2;
+					if (*label == ' ')
+						++label;
 				}
 			}
 			float x = .875f - menuBackendWidth(label);
