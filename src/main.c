@@ -394,7 +394,12 @@ static int massDriverReady(void)
 
 static void startMassDriver(void)
 {
+#ifdef DL_DISC_BOOT
+	extern const u8 discUsbDriver[];
+	const u8* src = discUsbDriver;
+#else
 	const u8* src = (const u8*)0x01e09800;
+#endif
 	const u8* end = src + 22420;
 	int size = 36740, result = -1, q, n;
 	SifDmaTransfer_t dma;
@@ -1127,6 +1132,16 @@ void loaderTick(u32 layout)
 	platformApi(&loaderApi, mode);
 #ifdef DL_CARD_BOOT
 	loaderApi.open = cardOpen;
+#ifdef DL_DISC_BOOT
+	/* A direct disc boot never visits the card reader to mount USB. */
+	static int storageStarted;
+	if (!storageStarted) {
+		storageStarted = 1;
+		selectCardStorage();
+		if (cardUsb && !hasCardList())
+			STATE->retryTicks = 60;
+	}
+#endif
 #endif
 	loaderApi.size = sizeof(loaderApi);
 	loaderApi.context = platformContext(mode);

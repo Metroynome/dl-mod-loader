@@ -70,9 +70,19 @@ static void draw(void)
 		text(.415f, .20f, MUTED, "Free bytes");
 		number(buf, info->available);
 		text(.625f, .20f, AQUA, buf);
-		box(.11f, .268f, .78f, .016f, 0x80444444);
-		if (info->capacity)
-			box(.11f, .268f, .78f * (info->capacity - info->available) / info->capacity, .016f, DL_PROGRESS_COLOR);
+		float used = info->capacity > info->available
+		                 ? (float)(info->capacity - info->available) / info->capacity
+		                 : 0.0f;
+		u32 tenths = (u32)(used * 1000.0f + 0.5f);
+		end = number(buf, tenths / 10);
+		*end++ = '.';
+		*end++ = '0' + tenths % 10;
+		*end++ = '%';
+		*end = 0;
+		box(.11f, .268f, .64f, .016f, 0x80444444);
+		if (used > 0)
+			box(.11f, .268f, .64f * used, .016f, DL_PROGRESS_COLOR);
+		text(.765f, .25f, WHITE, buf);
 	}
 	if (page != EDIT) {
 		const char* msg = notice;

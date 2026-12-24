@@ -85,3 +85,11 @@ cardRestore:
 	j 0x001399e0
 	addiu $sp, $sp, 32
 cardRestoreEnd:
+
+#ifdef DL_DISC_BOOT
+.section .rodata.usb,"a",@progbits
+.balign 16
+.globl discUsbDriver
+discUsbDriver:
+	.incbin "src/usbhdfsd.lz"
+#endif

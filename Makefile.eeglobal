@@ -66,7 +66,13 @@ LINKFILE := src/loader.ld
 ifeq ($(CARD_BOOT),1)
 EE_OBJS += card.o card-boot.o
 EE_CFLAGS += -DDL_CARD_BOOT
+ifeq ($(DISC_BOOT),1)
+EE_CFLAGS += -DDL_DISC_BOOT
+EE_LDFLAGS += -Wl,--defsym,CARD_BASE=0x000c8000
+$(OBJDIR)/card.o: src/usbhdfsd.lz
+else
 EE_LDFLAGS += -Wl,--defsym,CARD_BASE=0x000d0000
+endif
 endif
 
 REQUIREMENT_SYMBOLS := GetAddressImmediate gfxScreenSpaceBox gfxScreenSpaceText gfxGetFontWidth padGetPad vaDrawTextFunc vaGetTextWidthFunc vaDrawBoxFunc
