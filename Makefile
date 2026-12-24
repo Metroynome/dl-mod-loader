@@ -16,6 +16,23 @@ all modules module: catalog
 	+@set -eu; for region in $(REGIONS); do $(MAKE) --no-print-directory _region REGION=$$region; done
 	$(MAKE) --no-print-directory _assets
 
+# Build distributable modules without building the loader or updating HostFS.
+.PHONY: mod-pack
+mod-pack: catalog build/mapscan/mapscan.irx build/online/online.irx
+	mkdir -p build/mod-pack $(foreach region,$(REGIONS),build/$(region)/publish)
+	cp build/mapscan/mapscan.irx build/mod-pack/
+	: > build/mod-pack.list
+	+@set -eu; while IFS='|' read -r folder name lib mode supported objects; do \
+	  case "$$name" in hello|menu-example|*-test) continue;; esac; \
+	  for region in $(REGIONS); do \
+	    case " $$supported " in *" $$region "*) ;; *) continue;; esac; \
+	    $(MAKE) --no-print-directory -f Makefile.eeglobal REGION="$$region" MODULE="$$folder" IMAGE="$$name" pack-image; \
+	  done; \
+	done < build/catalog.txt
+	mkdir -p build/pack-utils
+	cp build/online/online.irx $(addprefix $(PS2SDK)/iop/irx/,ps2dev9.irx netman.irx smap.irx ps2ip-nm.irx) $(PS2SDK)/LICENSE build/pack-utils/
+	cd build/pack-utils && tar -cf ../mod-pack/online-utils.tar *.irx LICENSE
+
 # Build metadata comes directly from each module's Makefile.defs.
 catalog:
 	@mkdir -p build
